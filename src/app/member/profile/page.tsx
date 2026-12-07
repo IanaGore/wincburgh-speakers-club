@@ -32,7 +32,7 @@ export default async function ProfilePage() {
   const userRoles = profile?.club_roles || []
 
   return (
-    <div style={{ padding: "clamp(2rem, 5vw, 4rem) 5%", flex: 1, maxWidth: "1200px", margin: "0 auto", width: "100%" }}>
+    <main id="main-content" style={{ padding: "clamp(2rem, 5vw, 4rem) 5%", flex: 1, maxWidth: "1200px", margin: "0 auto", width: "100%" }}>
       <div style={{ marginBottom: "2rem" }}>
         <h1 style={{ fontSize: "clamp(1.8rem, 5vw, 2.5rem)", fontWeight: "700", margin: 0, color: "oklch(0.92 0.02 240)" }}>My Profile</h1>
         <p style={{ color: "oklch(0.68 0.030 235)", marginTop: "0.5rem" }}>Manage your personal details and track your speech progress.</p>
@@ -61,8 +61,9 @@ export default async function ProfilePage() {
                 id="full_name" 
                 name="full_name" 
                 defaultValue={profile?.full_name || ''} 
+                autoComplete="name"
                 required
-                style={{ padding: "0.8rem", borderRadius: "8px", background: "rgba(0,0,0,0.3)", border: "1px solid var(--card-border)", color: "white", outline: "none" }} 
+                style={{ padding: "0.8rem", borderRadius: "8px", background: "rgba(0,0,0,0.3)", border: "1px solid var(--card-border)", color: "white" }} 
               />
             </div>
             
@@ -71,9 +72,10 @@ export default async function ProfilePage() {
               <input
                 id="avatar_url"
                 name="avatar_url"
+                type="url"
                 defaultValue={profile?.avatar_url || ''}
                 placeholder="https://example.com/my-photo.jpg"
-                style={{ padding: "0.8rem", borderRadius: "8px", background: "rgba(0,0,0,0.3)", border: "1px solid var(--card-border)", color: "white", outline: "none" }}
+                style={{ padding: "0.8rem", borderRadius: "8px", background: "rgba(0,0,0,0.3)", border: "1px solid var(--card-border)", color: "white" }}
               />
               <p style={{ fontSize: "0.78rem", color: "#64748b", margin: 0 }}>Paste a public image URL, e.g. your Google profile picture link.</p>
             </div>
@@ -84,9 +86,10 @@ export default async function ProfilePage() {
                 id="phone"
                 name="phone"
                 type="tel"
+                autoComplete="tel"
                 defaultValue={profile?.phone || ''}
                 placeholder="+44 7700 000000"
-                style={{ padding: "0.8rem", borderRadius: "8px", background: "rgba(0,0,0,0.3)", border: "1px solid var(--card-border)", color: "white", outline: "none" }}
+                style={{ padding: "0.8rem", borderRadius: "8px", background: "rgba(0,0,0,0.3)", border: "1px solid var(--card-border)", color: "white" }}
               />
             </div>
 
@@ -96,35 +99,13 @@ export default async function ProfilePage() {
                 id="contact_email"
                 name="contact_email"
                 type="email"
+                autoComplete="email"
+                spellCheck={false}
                 defaultValue={profile?.contact_email || ''}
                 placeholder="your@email.com"
-                style={{ padding: "0.8rem", borderRadius: "8px", background: "rgba(0,0,0,0.3)", border: "1px solid var(--card-border)", color: "white", outline: "none" }}
+                style={{ padding: "0.8rem", borderRadius: "8px", background: "rgba(0,0,0,0.3)", border: "1px solid var(--card-border)", color: "white" }}
               />
               <p style={{ fontSize: "0.78rem", color: "#64748b", margin: 0 }}>Visible to you and club administrators only.</p>
-            </div>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
-              <label htmlFor="contact_email" style={{ fontSize: "0.9rem", color: "#94a3b8" }}>Contact Email</label>
-              <input 
-                id="contact_email" 
-                name="contact_email" 
-                type="email"
-                defaultValue={profile?.contact_email || ''} 
-                placeholder="Preferred email address"
-                style={{ padding: "0.8rem", borderRadius: "8px", background: "rgba(0,0,0,0.3)", border: "1px solid var(--card-border)", color: "white", outline: "none" }} 
-              />
-            </div>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
-              <label htmlFor="phone" style={{ fontSize: "0.9rem", color: "#94a3b8" }}>Phone Number</label>
-              <input 
-                id="phone" 
-                name="phone" 
-                type="tel"
-                defaultValue={profile?.phone || ''} 
-                placeholder="07000 000000"
-                style={{ padding: "0.8rem", borderRadius: "8px", background: "rgba(0,0,0,0.3)", border: "1px solid var(--card-border)", color: "white", outline: "none" }} 
-              />
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
@@ -228,6 +209,6 @@ export default async function ProfilePage() {
         </div>
 
       </div>
-    </div>
+    </main>
   )
 }

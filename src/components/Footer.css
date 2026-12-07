@@ -20,7 +20,7 @@
   max-width: 260px;
 }
 
-.footer__col h4 {
+.footer__col h2 {
   font-family: var(--mono);
   font-size: 11px;
   letter-spacing: 0.12em;

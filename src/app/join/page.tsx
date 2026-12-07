@@ -19,7 +19,7 @@ function ExpiredPage() {
       <div className="join-topbar">
         <Wordmark />
       </div>
-      <main className="join-main">
+      <main id="main-content" className="join-main">
         <EyebrowLabel tone="clay">Invite link expired</EyebrowLabel>
         <h1>This link is no longer valid.</h1>
         <p className="join-main__intro">
@@ -55,7 +55,7 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
       <div className="join-topbar">
         <Wordmark />
       </div>
-      <main className="join-main">
+      <main id="main-content" className="join-main">
         <EyebrowLabel tone="clay">Welcome to the club</EyebrowLabel>
         <h1>Set up your account, <em className="join-main__name-em">{signup.first_name}</em>.</h1>
         <p className="join-main__intro">

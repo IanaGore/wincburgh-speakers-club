@@ -11,7 +11,7 @@ export default function Footer() {
           <p className="footer__tagline">Winchburgh&apos;s home for public speaking, storytelling, and connecting.</p>
         </div>
         <div className="footer__col">
-          <h4>Visit</h4>
+          <h2>Visit</h2>
           <ul>
             <li><Link href="/meetings">Upcoming meetings</Link></li>
             <li><Link href="/get-started?intent=ask#find-us">Find us</Link></li>
@@ -19,7 +19,7 @@ export default function Footer() {
           </ul>
         </div>
         <div className="footer__col">
-          <h4>About</h4>
+          <h2>About</h2>
           <ul>
             <li><Link href="/about">About the club</Link></li>
             <li><Link href="/news">News</Link></li>
@@ -27,7 +27,7 @@ export default function Footer() {
           </ul>
         </div>
         <div className="footer__col">
-          <h4>Contact</h4>
+          <h2>Contact</h2>
           <ul>
             <li><a href="mailto:hello@winchburghsc.co.uk">hello@winchburghsc.co.uk</a></li>
             <li><Link href="/get-started?intent=ask">Send a message</Link></li>
@@ -40,7 +40,7 @@ export default function Footer() {
           © {new Date().getFullYear()} Winchburgh Speakers Club
         </span>
         <span style={{ fontFamily: 'var(--mono)', fontSize: '12px', color: 'var(--ink-4)' }}>
-          est. 2018
+          est. 2021
         </span>
       </div>
     </footer>

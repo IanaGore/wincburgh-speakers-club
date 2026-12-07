@@ -23,7 +23,7 @@ export default async function RoleResourcesPage({ params }: { params: Promise<{ 
     .order('sort_order')
 
   return (
-    <main className="resources-main">
+    <main id="main-content" className="resources-main">
       <div className="resources-role-header no-print">
         <Link href="/member/resources" className="resources-back">← All roles</Link>
         <PrintButton />

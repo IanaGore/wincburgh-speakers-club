@@ -26,7 +26,7 @@ export default function LoginForm({ error }: LoginFormProps) {
         Good to have you back. Sign in with your email and password below.
       </p>
 
-      {error && <div className="login-form__error">{error}</div>}
+      {error && <div role="alert" className="login-form__error">{error}</div>}
 
       <form>
         <div className="login-form__fields">
@@ -38,6 +38,7 @@ export default function LoginForm({ error }: LoginFormProps) {
               type="email"
               required
               autoComplete="email"
+              spellCheck={false}
               className="wsc-input"
               placeholder="you@example.com"
             />
@@ -59,6 +60,7 @@ export default function LoginForm({ error }: LoginFormProps) {
                 type="button"
                 onClick={() => setShowPw((v) => !v)}
                 aria-label={showPw ? 'Hide password' : 'Show password'}
+                aria-pressed={showPw}
                 style={{
                   position: 'absolute',
                   right: 14,
@@ -73,7 +75,7 @@ export default function LoginForm({ error }: LoginFormProps) {
                   padding: 4,
                 }}
               >
-                {showPw ? '🙈' : '👁'}
+                <span aria-hidden="true">{showPw ? '🙈' : '👁'}</span>
               </button>
             </div>
           </div>

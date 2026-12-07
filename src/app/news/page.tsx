@@ -26,7 +26,7 @@ export default async function NewsPage() {
     <div>
       <NavbarServer />
 
-      <main style={{ padding: "4rem 5%", maxWidth: "800px", margin: "0 auto", flex: 1 }}>
+      <main id="main-content" style={{ padding: "4rem 5%", maxWidth: "800px", margin: "0 auto", flex: 1 }}>
         <h1 style={{ fontSize: "3rem", marginBottom: "3rem", textAlign: "center" }}>Club News</h1>
 
         <div style={{ display: "flex", flexDirection: "column", gap: "2rem" }}>

@@ -21,7 +21,7 @@ export default async function AboutPage() {
   return (
     <div className="about-page">
       <NavbarServer />
-      <main>
+      <main id="main-content">
         <section className="about-hero">
           <PhotoSlot mediaKey="about_hero" width="100%" height="100%" label="about hero" style={{ position: 'absolute', inset: 0 }} />
           <div className="about-hero__overlay">

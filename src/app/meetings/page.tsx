@@ -29,7 +29,7 @@ export default async function MeetingsPage() {
   return (
     <div className="meetings-page">
       <NavbarServer />
-      <main>
+      <main id="main-content">
         <section className="meetings-hero">
           <PhotoSlot mediaKey="meetings_hero" width="100%" height="100%" label="meetings hero" style={{ position: 'absolute', inset: 0 }} />
           <div className="meetings-hero__overlay">

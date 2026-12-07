@@ -25,7 +25,7 @@ export default async function OnboardingPhotoPage() {
       <div className="join-topbar">
         <Wordmark />
       </div>
-      <main className="join-main">
+      <main id="main-content" className="join-main">
         <EyebrowLabel tone="clay">Almost there</EyebrowLabel>
         <h1>Add a profile photo.</h1>
         <p className="join-main__intro">

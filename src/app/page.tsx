@@ -75,7 +75,7 @@ export default async function Home() {
     <>
       <NavbarServer />
 
-      <main>
+      <main id="main-content">
         {/* Hero */}
         <section className="home-hero">
           <div>

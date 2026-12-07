@@ -10,7 +10,7 @@ export default function ContactForm() {
 
   if (state.success) {
     return (
-      <div className="contact-success">
+      <div className="contact-success" role="status">
         <p className="contact-success__message">Message sent. We&apos;ll be in touch shortly.</p>
       </div>
     )
@@ -25,16 +25,16 @@ export default function ContactForm() {
       <div className="contact-form__row">
         <div className="input-field">
           <label className="wsc-label" htmlFor="name">Your name</label>
-          <input id="name" name="name" type="text" className="wsc-input" required placeholder="First name is fine" />
+          <input id="name" name="name" type="text" className="wsc-input" autoComplete="name" required placeholder="First name is fine" />
         </div>
         <div className="input-field">
           <label className="wsc-label" htmlFor="email">Email address</label>
-          <input id="email" name="email" type="email" className="wsc-input" required placeholder="you@example.com" />
+          <input id="email" name="email" type="email" className="wsc-input" autoComplete="email" spellCheck={false} required placeholder="you@example.com" />
         </div>
       </div>
       <div className="input-field">
         <label className="wsc-label" htmlFor="phone">Phone <span style={{ color: 'var(--ink-4)', fontWeight: 400 }}>(optional)</span></label>
-        <input id="phone" name="phone" type="tel" className="wsc-input" placeholder="07700 000000" />
+        <input id="phone" name="phone" type="tel" className="wsc-input" autoComplete="tel" placeholder="07700 000000" />
       </div>
       <div className="input-field">
         <label className="wsc-label" htmlFor="topic">What&apos;s it about?</label>
@@ -54,7 +54,7 @@ export default function ContactForm() {
         <input type="checkbox" name="sms_ok" id="sms_ok" />
         <span>It&apos;s OK to text me back on the number above</span>
       </label>
-      {state.error && <p className="input-field__error">{state.error}</p>}
+      {state.error && <p role="alert" className="input-field__error">{state.error}</p>}
       <Button type="submit" disabled={pending}>
         {pending ? 'Sending…' : 'Send message'}
       </Button>

@@ -29,7 +29,7 @@ export default async function SingleNewsPage({ params }: { params: Promise<{ id:
     <div>
       <NavbarServer />
 
-      <main style={{ padding: "4rem 5%", maxWidth: "800px", margin: "0 auto", flex: 1 }}>
+      <main id="main-content" style={{ padding: "4rem 5%", maxWidth: "800px", margin: "0 auto", flex: 1 }}>
         <Link href="/news" style={{ color: "var(--primary)", marginBottom: "2rem", display: "inline-block" }}>← Back to News</Link>
 
         <article style={{ marginTop: "2rem", background: "var(--card-bg)", borderRadius: "16px", border: "1px solid var(--card-border)", overflow: "hidden" }}>
