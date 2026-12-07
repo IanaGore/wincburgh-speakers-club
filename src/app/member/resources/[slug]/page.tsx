@@ -45,8 +45,7 @@ export default async function RoleResourcesPage({ params }: { params: Promise<{ 
                   <h3>Attachments</h3>
                   <ul className="resources-files">
                     {(resource.role_resource_files ?? [])
-                      .slice()
-                      .sort((a, b) => a.sort_order - b.sort_order)
+                      .toSorted((a, b) => a.sort_order - b.sort_order)
                       .map((f) => (
                         <li key={f.id}>
                           <a

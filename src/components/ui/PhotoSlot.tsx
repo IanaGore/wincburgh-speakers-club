@@ -1,6 +1,11 @@
 import { createClient as createAdminClient } from '@supabase/supabase-js'
 import './PhotoSlot.css'
 
+export interface PrefetchedMedia {
+  storage_path: string
+  alt_text: string | null
+}
+
 interface PhotoSlotProps {
   width?: number | string
   height?: number | string
@@ -8,6 +13,10 @@ interface PhotoSlotProps {
   className?: string
   style?: React.CSSProperties
   mediaKey?: string
+  priority?: boolean
+  imgWidth?: number
+  imgHeight?: number
+  prefetchedMedia?: PrefetchedMedia | null
 }
 
 export default async function PhotoSlot({
@@ -17,8 +26,14 @@ export default async function PhotoSlot({
   className = '',
   style,
   mediaKey,
+  priority = false,
+  imgWidth,
+  imgHeight,
+  prefetchedMedia,
 }: PhotoSlotProps) {
-  if (mediaKey) {
+  let mediaData: PrefetchedMedia | null = prefetchedMedia ?? null
+
+  if (mediaKey && prefetchedMedia === undefined) {
     // Service role bypasses RLS — safe because media table contains only public image metadata
     const admin = createAdminClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -31,18 +46,27 @@ export default async function PhotoSlot({
       .eq('key', mediaKey)
       .single()
 
-    if (data) {
-      const url = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/site-media/${data.storage_path}`
-      return (
-        <div className={`photo-slot ${className}`} style={{ width, height, ...style }}>
-          <img
-            src={url}
-            alt={data.alt_text ?? label}
-            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-          />
-        </div>
-      )
-    }
+    mediaData = data ?? null
+  }
+
+  if (mediaData) {
+    const url = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/site-media/${mediaData.storage_path}`
+    const resolvedWidth = imgWidth ?? (typeof width === 'number' ? width : undefined)
+    const resolvedHeight = imgHeight ?? (typeof height === 'number' ? height : undefined)
+    return (
+      <div className={`photo-slot ${className}`} style={{ width, height, ...style }}>
+        <img
+          src={url}
+          alt={mediaData.alt_text ?? label}
+          width={resolvedWidth}
+          height={resolvedHeight}
+          loading={priority ? 'eager' : 'lazy'}
+          fetchPriority={priority ? 'high' : undefined}
+          decoding="async"
+          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+        />
+      </div>
+    )
   }
 
   return (

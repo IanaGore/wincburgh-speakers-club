@@ -147,8 +147,7 @@ export default async function EnquiriesPage({
                     enquiryId={msg.id}
                     messages={(
                       ((msg.enquiry_messages as unknown as EnquiryMessage[]) ?? [])
-                        .slice()
-                        .sort((a, b) => new Date(a.sent_at).getTime() - new Date(b.sent_at).getTime())
+                        .toSorted((a, b) => new Date(a.sent_at).getTime() - new Date(b.sent_at).getTime())
                     )}
                   />
                 </div>

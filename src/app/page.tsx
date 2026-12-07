@@ -21,53 +21,59 @@ function formatMonth(dateStr: string) {
 
 export default async function Home() {
   const supabase = await createClient()
+  const todayIso = new Date().toISOString().split('T')[0]
 
-  const { data: events } = await supabase
-    .from('meetings')
-    .select('*')
-    .gte('meeting_date', new Date().toISOString().split('T')[0])
-    .order('meeting_date', { ascending: true })
-    .limit(3)
+  const [
+    { data: events },
+    { data: news },
+    { count: memberCount },
+    { data: settings },
+    { data: howItWorksSteps },
+    { data: facilities },
+  ] = await Promise.all([
+    supabase
+      .from('meetings')
+      .select('*')
+      .gte('meeting_date', todayIso)
+      .order('meeting_date', { ascending: true })
+      .limit(3),
+    supabase
+      .from('news_posts')
+      .select('*')
+      .eq('is_published', true)
+      .order('published_at', { ascending: false })
+      .limit(3),
+    supabase
+      .from('profiles')
+      .select('*', { count: 'exact', head: true })
+      .eq('is_active', true),
+    supabase
+      .from('site_settings')
+      .select(`how_it_works_eyebrow, how_it_works_heading, how_it_works_heading_em, ${VENUE_COLUMNS}, ${PRESIDENT_COLUMNS}, ${CTA_COLUMNS}`)
+      .eq('id', 1)
+      .single(),
+    supabase
+      .from('how_it_works_steps')
+      .select('id, title, body')
+      .order('sort_order', { ascending: true }),
+    supabase
+      .from('facilities')
+      .select('id, icon, label')
+      .order('sort_order', { ascending: true }),
+  ])
 
-  const { data: news } = await supabase
-    .from('news_posts')
-    .select('*')
-    .eq('is_published', true)
-    .order('published_at', { ascending: false })
-    .limit(3)
-
-  // Batch-fetch news images — one query, no N+1 (mirrors /news list page)
   const newsMediaKeys = (news ?? []).map((p: any) => `news_post_${p.id}`)
-  const { data: newsMediaRows } = newsMediaKeys.length > 0
-    ? await supabase.from('media').select('key, storage_path, alt_text').in('key', newsMediaKeys)
-    : { data: [] }
+  const allMediaKeys = ['homepage_hero', 'homepage_hero_secondary', ...newsMediaKeys]
+
+  const [presidentName, { data: mediaRows }] = await Promise.all([
+    getPresidentName(supabase, settings ?? {}),
+    supabase.from('media').select('key, storage_path, alt_text').in('key', allMediaKeys),
+  ])
+
   const newsBucketUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/site-media`
-  const newsImageByKey: Record<string, { storage_path: string; alt_text: string | null }> = Object.fromEntries(
-    (newsMediaRows ?? []).map((r: any) => [r.key, r])
+  const mediaByKey: Record<string, { storage_path: string; alt_text: string | null }> = Object.fromEntries(
+    (mediaRows ?? []).map((r: any) => [r.key, r])
   )
-
-  const { count: memberCount } = await supabase
-    .from('profiles')
-    .select('*', { count: 'exact', head: true })
-    .eq('is_active', true)
-
-  const { data: settings } = await supabase
-    .from('site_settings')
-    .select(`how_it_works_eyebrow, how_it_works_heading, how_it_works_heading_em, ${VENUE_COLUMNS}, ${PRESIDENT_COLUMNS}, ${CTA_COLUMNS}`)
-    .eq('id', 1)
-    .single()
-
-  const presidentName = await getPresidentName(supabase, settings ?? {})
-
-  const { data: howItWorksSteps } = await supabase
-    .from('how_it_works_steps')
-    .select('id, title, body')
-    .order('sort_order', { ascending: true })
-
-  const { data: facilities } = await supabase
-    .from('facilities')
-    .select('id, icon, label')
-    .order('sort_order', { ascending: true })
 
   const nextMeeting = events?.[0]
 
@@ -111,12 +117,19 @@ export default async function Home() {
             <PhotoSlot
               mediaKey="homepage_hero"
               label="member at lectern"
+              priority
+              imgWidth={600}
+              imgHeight={400}
+              prefetchedMedia={mediaByKey['homepage_hero'] ?? null}
               className="home-hero__photo-large"
               style={{ width: '75%', height: '80%', top: 0, left: 0, position: 'absolute' }}
             />
             <PhotoSlot
               mediaKey="homepage_hero_secondary"
               label="audience"
+              imgWidth={440}
+              imgHeight={275}
+              prefetchedMedia={mediaByKey['homepage_hero_secondary'] ?? null}
               className="home-hero__photo-small"
               style={{ width: '55%', height: '55%', bottom: 0, right: 0, position: 'absolute', background: 'oklch(0.72 0.09 200 / 0.25)' }}
             />
@@ -162,7 +175,7 @@ export default async function Home() {
         {/* Pull-quote */}
         <section className="home-quote">
           <div className="home-quote__inner">
-            <span className="home-quote__mark">&ldquo;</span>
+            <span className="home-quote__mark" aria-hidden="true">&ldquo;</span>
             <blockquote>
               {presidentQuote(settings ?? {})}
             </blockquote>
@@ -180,7 +193,7 @@ export default async function Home() {
               </div>
               <div className="home-news__grid">
                 {news.map((post: any) => {
-                  const newsImage = newsImageByKey[`news_post_${post.id}`]
+                  const newsImage = mediaByKey[`news_post_${post.id}`]
                   const newsImageUrl = newsImage ? `${newsBucketUrl}/${newsImage.storage_path}` : null
                   return (
                   <article key={post.id} className="home-news__card">
@@ -188,6 +201,10 @@ export default async function Home() {
                       <img
                         src={newsImageUrl}
                         alt={newsImage?.alt_text ?? post.title}
+                        width={400}
+                        height={180}
+                        loading="lazy"
+                        decoding="async"
                         style={{ width: '100%', height: 180, objectFit: 'cover', display: 'block' }}
                       />
                     ) : (
@@ -219,7 +236,12 @@ export default async function Home() {
         <section className="home-venue" id="meetings">
           <div className="home-venue__inner">
             <div className="home-venue__map">
-              <svg viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg">
+              <svg
+                role="img"
+                aria-label="Stylised map showing Winchburgh Community Centre on Main Street near the Union Canal"
+                viewBox="0 0 400 300"
+                xmlns="http://www.w3.org/2000/svg"
+              >
                 <rect width="400" height="300" fill="oklch(0.95 0.014 230)" rx="16" />
                 {/* Roads */}
                 <path d="M 20 150 L 380 150" stroke="oklch(0.88 0.025 230)" strokeWidth="8" strokeLinecap="round" />
@@ -242,7 +264,7 @@ export default async function Home() {
               <EyebrowLabel tone="clay">Find us</EyebrowLabel>
               <h2>It is the warmest room in Winchburgh on a {settings?.meeting_day ?? 'Tuesday'}. <em>Honest.</em></h2>
               <div className="home-venue__detail">
-                <div className="home-venue__detail-icon">📍</div>
+                <div className="home-venue__detail-icon" aria-hidden="true">📍</div>
                 <div>
                   <strong>{venueName(settings ?? {})}</strong><br />
                   {venueAddress(settings ?? {})}

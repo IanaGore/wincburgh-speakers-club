@@ -23,7 +23,7 @@ export default async function AboutPage() {
       <NavbarServer />
       <main id="main-content">
         <section className="about-hero">
-          <PhotoSlot mediaKey="about_hero" width="100%" height="100%" label="about hero" style={{ position: 'absolute', inset: 0 }} />
+          <PhotoSlot mediaKey="about_hero" width="100%" height="100%" label="about hero" priority style={{ position: 'absolute', inset: 0 }} />
           <div className="about-hero__overlay">
             <h1 className="about-hero__title">Winchburgh Speakers Club</h1>
             <p className="about-hero__mission">{mission}</p>
