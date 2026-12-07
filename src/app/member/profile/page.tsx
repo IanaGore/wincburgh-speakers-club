@@ -1,18 +1,8 @@
 import { createClient } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
+import Link from 'next/link'
 import { updateProfile } from './actions'
-
-const AVAILABLE_ROLES = [
-  "Guest",
-  "Member",
-  "Social Secretary",
-  "Development Manager",
-  "Club Secretary",
-  "Treasurer",
-  "Vice President",
-  "President",
-  "Education Director"
-]
+import { getPathwayLabel } from '@/lib/pathways'
 
 export default async function ProfilePage() {
   const supabase = await createClient()
@@ -27,18 +17,17 @@ export default async function ProfilePage() {
     .single()
 
   const { data: speeches } = await supabase
-    .from('meeting_assignments')
+    .from('speeches')
     .select(`
-      id, role_name, speech_title, speech_level, speech_length,
-      meetings!inner ( meeting_date, theme )
+      id, title, pathway, speech_date, target_length, actual_length,
+      status, evaluation_outcome, feedback_notes, evaluation_strengths,
+      evaluator:profiles!speeches_evaluator_id_fkey(full_name)
     `)
     .eq('member_id', user.id)
-    .not('speech_level', 'is', null)
-    
-  // Sort speeches by date descending
-  const sortedSpeeches = speeches?.sort((a: any, b: any) => {
-    return new Date(b.meetings.meeting_date).getTime() - new Date(a.meetings.meeting_date).getTime()
-  }) || []
+    .order('speech_date', { ascending: false, nullsFirst: false })
+    .order('created_at', { ascending: false })
+
+  const sortedSpeeches = speeches ?? []
 
   const userRoles = profile?.club_roles || []
 
@@ -160,36 +149,80 @@ export default async function ProfilePage() {
 
         {/* Speeches Track */}
         <div style={{ flex: "2 1 500px", background: "var(--card-bg)", padding: "clamp(1.5rem, 4vw, 2rem)", borderRadius: "16px", border: "1px solid var(--card-border)" }}>
-          <h2 style={{ fontSize: "1.5rem", marginBottom: "0.5rem", color: "var(--primary)" }}>Education Track</h2>
-          <p style={{ color: "#94a3b8", marginBottom: "2rem", fontSize: "0.9rem" }}>A record of the speeches you have completed.</p>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: "0.75rem", marginBottom: "0.5rem" }}>
+            <h2 style={{ fontSize: "1.5rem", margin: 0, color: "var(--primary)" }}>Education Track</h2>
+            <Link href="/member/speeches" style={{ color: "var(--primary)", fontSize: "0.9rem", textDecoration: "none" }}>
+              Open Speech Tracker →
+            </Link>
+          </div>
+          <p style={{ color: "#94a3b8", marginBottom: "2rem", fontSize: "0.9rem" }}>Your unified speech record across club sessions and historical entries.</p>
 
           {sortedSpeeches.length === 0 ? (
             <div style={{ padding: "3rem", border: "1px dashed var(--card-border)", borderRadius: "12px", textAlign: "center", color: "#94a3b8" }}>
               <div style={{ fontSize: "2rem", marginBottom: "1rem" }}>🎤</div>
-              You haven&apos;t recorded any speeches yet.<br/>Volunteer for a speech role in an upcoming session!
+              You haven&apos;t recorded any speeches yet.<br/>Volunteer for a speech role or log one in Speech Tracker!
             </div>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-              {sortedSpeeches.map((speech: any) => (
-                <div key={speech.id} style={{ display: "flex", flexDirection: "column", gap: "0.5rem", padding: "1.2rem", borderRadius: "12px", background: "rgba(0,0,0,0.2)", border: "1px solid var(--card-border)" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "1rem" }}>
-                    <div>
-                      <span style={{ display: "inline-block", background: "rgba(14, 165, 233, 0.1)", color: "var(--primary)", padding: "0.2rem 0.6rem", borderRadius: "4px", fontSize: "0.8rem", fontWeight: "bold", marginBottom: "0.5rem" }}>
-                        Level {speech.speech_level}
-                      </span>
-                      <h3 style={{ margin: 0, fontSize: "1.1rem" }}>{speech.speech_title || "Untitled Speech"}</h3>
+              {sortedSpeeches.map((speech: any) => {
+                const evaluatorName = Array.isArray(speech.evaluator)
+                  ? speech.evaluator[0]?.full_name
+                  : speech.evaluator?.full_name
+                const evalSummary = speech.evaluation_strengths || speech.feedback_notes
+                return (
+                  <div key={speech.id} style={{ display: "flex", flexDirection: "column", gap: "0.5rem", padding: "1.2rem", borderRadius: "12px", background: "rgba(0,0,0,0.2)", border: "1px solid var(--card-border)" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "1rem" }}>
+                      <div>
+                        <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginBottom: "0.45rem" }}>
+                          {speech.pathway && (
+                            <span style={{ display: "inline-block", background: "rgba(14, 165, 233, 0.14)", color: "var(--primary)", padding: "0.2rem 0.6rem", borderRadius: "4px", fontSize: "0.8rem", fontWeight: "bold" }}>
+                              {getPathwayLabel(speech.pathway)}
+                            </span>
+                          )}
+                          {(speech.evaluation_outcome === 'passed' || speech.status === 'passed') && (
+                            <span style={{ display: "inline-block", background: "rgba(16, 185, 129, 0.16)", color: "#34d399", padding: "0.2rem 0.6rem", borderRadius: "4px", fontSize: "0.8rem", fontWeight: "bold" }}>
+                              Passed
+                            </span>
+                          )}
+                          {(speech.evaluation_outcome === 'retry' || speech.status === 'retry') && (
+                            <span style={{ display: "inline-block", background: "rgba(245, 158, 11, 0.16)", color: "#fbbf24", padding: "0.2rem 0.6rem", borderRadius: "4px", fontSize: "0.8rem", fontWeight: "bold" }}>
+                              Try again
+                            </span>
+                          )}
+                          {speech.status === 'planned' && (
+                            <span style={{ display: "inline-block", background: "rgba(148, 163, 184, 0.16)", color: "#cbd5e1", padding: "0.2rem 0.6rem", borderRadius: "4px", fontSize: "0.8rem" }}>
+                              Planned
+                            </span>
+                          )}
+                        </div>
+                        <h3 style={{ margin: 0, fontSize: "1.1rem" }}>{speech.title || "Untitled Speech"}</h3>
+                        {evaluatorName && (
+                          <p style={{ margin: "0.25rem 0 0", fontSize: "0.82rem", color: "#94a3b8" }}>
+                            Evaluator: {evaluatorName}
+                          </p>
+                        )}
+                      </div>
+                      <div style={{ textAlign: "right" }}>
+                        <p style={{ margin: 0, fontSize: "0.85rem", color: "#cbd5e1" }}>
+                          {speech.speech_date
+                            ? new Date(`${speech.speech_date}T00:00:00Z`).toLocaleDateString('en-GB', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })
+                            : 'No date'}
+                        </p>
+                        {(speech.actual_length || speech.target_length) && (
+                          <p style={{ margin: 0, fontSize: "0.8rem", color: "#94a3b8", marginTop: "0.2rem" }}>
+                            {speech.actual_length || speech.target_length}
+                          </p>
+                        )}
+                      </div>
                     </div>
-                    <div style={{ textAlign: "right" }}>
-                      <p style={{ margin: 0, fontSize: "0.85rem", color: "#cbd5e1" }}>
-                        {new Date(speech.meetings.meeting_date).toLocaleDateString('en-GB', { year: 'numeric', month: 'short', day: 'numeric' })}
+                    {evalSummary && (
+                      <p style={{ margin: "0.35rem 0 0", fontSize: "0.86rem", color: "#cbd5e1", borderLeft: "2px solid var(--primary)", paddingLeft: "0.75rem" }}>
+                        {evalSummary.length > 220 ? `${evalSummary.slice(0, 217)}…` : evalSummary}
                       </p>
-                      <p style={{ margin: 0, fontSize: "0.8rem", color: "#94a3b8", marginTop: "0.2rem" }}>
-                        {speech.speech_length}
-                      </p>
-                    </div>
+                    )}
                   </div>
-                </div>
-              ))}
+                )
+              })}
             </div>
           )}
         </div>

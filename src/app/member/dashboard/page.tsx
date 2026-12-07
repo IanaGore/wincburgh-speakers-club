@@ -7,9 +7,22 @@ import EditSpeechForm from './EditSpeechForm'
 import DropRoleButton from './DropRoleButton'
 import DashboardGreeting from './DashboardGreeting'
 import { groupAssignments } from '@/lib/assignments'
+import { computePathwaySummary } from '@/lib/pathways'
+import { extractMeetingDate, isSpeechRoleName } from '@/lib/speech-sync'
 import './dashboard.css'
 
 type Member = { id: string; full_name: string }
+
+function extractEvaluatorName(rel: unknown): string | null {
+  if (!rel) return null
+  if (Array.isArray(rel)) {
+    return (rel[0] as { full_name?: string | null } | undefined)?.full_name ?? null
+  }
+  if (typeof rel === 'object') {
+    return (rel as { full_name?: string | null }).full_name ?? null
+  }
+  return null
+}
 
 function RoleRow({
   assignment,
@@ -40,7 +53,9 @@ function RoleRow({
         {isSpeech && assignment.speech_title && (
           <span className="dash-role__speech-detail">
             {' '}&mdash;{' '}
-            <span className="dash-role__speech-level">[{assignment.speech_level}]</span>
+            {assignment.speech_level && (
+              <span className="dash-role__speech-level">[{assignment.speech_level}]</span>
+            )}
             {assignment.speech_title}
           </span>
         )}
@@ -83,44 +98,113 @@ export default async function MemberDashboard() {
   const { data: { user }, error } = await supabase.auth.getUser()
   if (error || !user) redirect('/login')
 
-  // Profile
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('full_name')
-    .eq('id', user.id)
-    .single()
+  const todayIso = new Date().toISOString().split('T')[0]
 
-  // Upcoming meetings (3)
-  const { data: meetings } = await supabase
-    .from('meetings')
-    .select(`
-      id, meeting_date, theme,
-      meeting_assignments (
-        id, role_name, member_id, speech_title, speech_level, speech_length,
-        profiles ( full_name )
-      )
-    `)
-    .gte('meeting_date', new Date().toISOString().split('T')[0])
-    .order('meeting_date', { ascending: true })
-    .limit(3)
-
-  // Speech count (gracefully handle if table doesn't exist)
-  let speechCount = 0
-  try {
-    const { count } = await supabase
+  const [
+    profileRes,
+    meetingsRes,
+    mySpeechesRes,
+    manualProgressRes,
+    myAssignmentsRes,
+    evaluatedManualRes,
+    directoryRes,
+  ] = await Promise.all([
+    supabase.from('profiles').select('full_name').eq('id', user.id).single(),
+    supabase
+      .from('meetings')
+      .select(`
+        id, meeting_date, theme,
+        meeting_assignments (
+          id, role_name, member_id, speech_title, speech_level, speech_length,
+          profiles ( full_name )
+        )
+      `)
+      .gte('meeting_date', todayIso)
+      .order('meeting_date', { ascending: true })
+      .limit(3),
+    supabase
+      .from('speeches')
+      .select(`
+        id, title, pathway, speech_date, status, evaluation_outcome,
+        feedback_notes, evaluation_strengths, evaluated_at,
+        evaluator:profiles!speeches_evaluator_id_fkey(full_name)
+      `)
+      .eq('member_id', user.id)
+      .order('speech_date', { ascending: false, nullsFirst: false })
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('speech_pathway_progress')
+      .select('pathway_code, completed, completed_at, speech_title')
+      .eq('member_id', user.id),
+    supabase
+      .from('meeting_assignments')
+      .select('id, role_name, meetings(meeting_date)')
+      .eq('member_id', user.id),
+    supabase
       .from('speeches')
       .select('id', { count: 'exact', head: true })
-      .eq('member_id', user.id)
-    speechCount = count ?? 0
-  } catch {
-    // speeches table may not exist yet
-  }
+      .eq('evaluator_id', user.id)
+      .is('meeting_assignment_id', null)
+      .not('evaluated_at', 'is', null),
+    supabase.rpc('get_member_directory'),
+  ])
 
-  // Member directory
+  const profile = profileRes.data
+  const meetings = meetingsRes.data
+
+  const mySpeeches = mySpeechesRes.data ?? []
+  const deliveredSpeeches = mySpeeches.filter(
+    s =>
+      s.status !== 'planned' &&
+      (!s.speech_date || s.speech_date <= todayIso || Boolean(s.evaluated_at)),
+  )
+  const speechCount = deliveredSpeeches.length
+
+  const pastOrTodayAssignments = (myAssignmentsRes.data ?? []).filter(a => {
+    const date = extractMeetingDate(a.meetings)
+    return Boolean(date && date <= todayIso)
+  })
+  const sessionEvalCount = pastOrTodayAssignments.filter(a =>
+    a.role_name.startsWith('Evaluator'),
+  ).length
+  const evalCount = sessionEvalCount + (evaluatedManualRes.count ?? 0)
+  const roleCount = pastOrTodayAssignments.filter(
+    a => !isSpeechRoleName(a.role_name) && !a.role_name.startsWith('Evaluator'),
+  ).length
+
+  const pathwaySummary = computePathwaySummary(
+    mySpeeches,
+    manualProgressRes.data ?? [],
+    todayIso,
+  )
+  const foundationDone = pathwaySummary.filter(
+    i => i.tier === 'foundation' && i.completed,
+  ).length
+  const advancedDone = pathwaySummary.filter(
+    i => i.tier === 'advanced' && i.completed,
+  ).length
+  const showingAdvanced = foundationDone >= 5
+  const activeTierDone = showingAdvanced ? advancedDone : foundationDone
+  const activeTierLabel = showingAdvanced
+    ? `Advanced Certificate: ${advancedDone}/5`
+    : `Foundation Certificate: ${foundationDone}/5`
+
+  const latestEvaluated = mySpeeches.find(
+    s => Boolean(s.evaluation_strengths?.trim() || s.feedback_notes?.trim()),
+  )
+  const latestQuoteRaw =
+    latestEvaluated?.evaluation_strengths?.trim() ||
+    latestEvaluated?.feedback_notes?.trim() ||
+    ''
+  const latestQuote =
+    latestQuoteRaw.length > 180 ? `${latestQuoteRaw.slice(0, 177)}…` : latestQuoteRaw
+  const latestEvaluatorName = latestEvaluated
+    ? extractEvaluatorName(latestEvaluated.evaluator) || 'Evaluator'
+    : null
+
   let members: Member[] = []
-  const { data: rpcData, error: rpcError } = await supabase.rpc('get_member_directory')
-  if (!rpcError && rpcData) {
-    members = rpcData
+  if (!directoryRes.error && directoryRes.data) {
+    members = directoryRes.data
   } else {
     const { data: fallback } = await supabase
       .from('profiles')
@@ -228,18 +312,23 @@ export default async function MemberDashboard() {
         <aside className="dashboard-sidebar">
           {/* Speech stats card */}
           <div className="dash-sidebar-card">
-            <span className="wsc-eyebrow">My Progress</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+              <span className="wsc-eyebrow">My Progress</span>
+              <Link href="/member/speeches" style={{ fontSize: 12, color: 'var(--clay-deep)', fontWeight: 600 }}>
+                Open Tracker →
+              </Link>
+            </div>
             <div className="dash-stats" style={{ marginTop: 16 }}>
               <div className="dash-stat">
                 <span className="dash-stat__num">{speechCount}</span>
                 <span className="dash-stat__label">Speeches</span>
               </div>
               <div className="dash-stat">
-                <span className="dash-stat__num">—</span>
+                <span className="dash-stat__num">{evalCount}</span>
                 <span className="dash-stat__label">Evals</span>
               </div>
               <div className="dash-stat">
-                <span className="dash-stat__num">—</span>
+                <span className="dash-stat__num">{roleCount}</span>
                 <span className="dash-stat__label">Roles</span>
               </div>
             </div>
@@ -247,20 +336,40 @@ export default async function MemberDashboard() {
               {[...Array(5)].map((_, i) => (
                 <div
                   key={i}
-                  className={`dash-progress-seg${i < speechCount ? ' dash-progress-seg--done' : i === speechCount ? ' dash-progress-seg--current' : ''}`}
+                  className={`dash-progress-seg${i < activeTierDone ? ' dash-progress-seg--done' : i === activeTierDone ? ' dash-progress-seg--current' : ''}`}
                 />
               ))}
             </div>
+            <p style={{ margin: 0, fontSize: 12, color: 'var(--ink-3)', fontFamily: 'var(--mono)' }}>
+              {activeTierLabel}
+            </p>
           </div>
 
-          {/* Feedback placeholder card */}
+          {/* Latest Feedback card */}
           <div className="dash-sidebar-card">
             <span className="wsc-eyebrow">Latest Feedback</span>
             <div className="dash-feedback" style={{ marginTop: 16 }}>
-              <blockquote>
-                &ldquo;Feedback from evaluators will appear here once the speech tracker is live.&rdquo;
-              </blockquote>
-              <cite>— Coming soon</cite>
+              {latestEvaluated ? (
+                <>
+                  <blockquote>&ldquo;{latestQuote}&rdquo;</blockquote>
+                  <cite>
+                    — {latestEvaluatorName} on &ldquo;{latestEvaluated.title}&rdquo;
+                  </cite>
+                  <div style={{ marginTop: 10 }}>
+                    <Link href="/member/speeches" style={{ fontSize: 12, color: 'var(--clay-deep)', fontWeight: 600 }}>
+                      View full evaluation →
+                    </Link>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <blockquote>
+                    &ldquo;No written feedback yet — evaluator notes will appear here after your next
+                    evaluated speech.&rdquo;
+                  </blockquote>
+                  <cite>— Speech Tracker</cite>
+                </>
+              )}
             </div>
           </div>
         </aside>
