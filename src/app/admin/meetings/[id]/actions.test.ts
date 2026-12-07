@@ -85,8 +85,7 @@ describe('meeting management actions', () => {
 
     it('updates date, theme, and agenda_notes and revalidates paths', async () => {
       const updateNotSpy = vi.fn().mockResolvedValue({ error: null })
-      const updateEqSpy = vi.fn(() => ({ not: updateNotSpy }))
-      updateEqSpy.mockResolvedValue({ error: null })
+      const updateEqSpy = vi.fn().mockResolvedValue({ error: null })
       const updateSpy = vi.fn(() => ({ eq: updateEqSpy }))
 
       mocks.createClient.mockResolvedValueOnce({
