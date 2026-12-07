@@ -1,5 +1,5 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { submitSignup, type SignupData } from './actions'
 import EyebrowLabel from '@/components/ui/EyebrowLabel'
 import Button from '@/components/ui/Button'
@@ -41,10 +41,22 @@ function calendarUrl(meeting: Meeting, venue: VenueSettings | null) {
 
 type Step = 1 | 2 | 3 | 4
 
+const STEP_LABELS = ['The basics', 'About you', 'Your first visit', 'Confirmation'] as const
+
 export default function SignupFlow({ meetings, venue }: { meetings: Meeting[]; venue: VenueSettings | null }) {
   const [step, setStep] = useState<Step>(1)
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const isInitialRender = useRef(true)
+
+  useEffect(() => {
+    if (isInitialRender.current) {
+      isInitialRender.current = false
+      return
+    }
+    headingRef.current?.focus()
+  }, [step])
 
   const [form, setForm] = useState<Omit<SignupData, 'experience'> & { experience: '' | 'none' | 'some' | 'lots' }>({
     firstName: '', lastName: '', email: '', phone: '', heard: '',
@@ -76,46 +88,66 @@ export default function SignupFlow({ meetings, venue }: { meetings: Meeting[]; v
   return (
     <div className="signup-flow">
       {/* Step indicator */}
-      <div className="signup-steps">
-        {([1,2,3,4] as Step[]).map((n, i) => (
-          <div key={n} className="signup-steps__item">
-            <div className={`signup-steps__dot${step === n ? ' signup-steps__dot--active' : step > n ? ' signup-steps__dot--done' : ''}`}>
-              {step > n ? '✓' : n}
-            </div>
-            {i < 3 && <div className={`signup-steps__line${step > n ? ' signup-steps__line--done' : ''}`} />}
-          </div>
-        ))}
-      </div>
+      <nav aria-label="Signup progress">
+        <ol className="signup-steps">
+          {([1,2,3,4] as Step[]).map((n, i) => (
+            <li
+              key={n}
+              className="signup-steps__item"
+              aria-current={step === n ? 'step' : undefined}
+            >
+              <span className="visually-hidden">
+                Step {n}: {STEP_LABELS[n - 1]}{step > n ? ' (completed)' : ''}
+              </span>
+              <div
+                aria-hidden="true"
+                className={`signup-steps__dot${step === n ? ' signup-steps__dot--active' : step > n ? ' signup-steps__dot--done' : ''}`}
+              >
+                {step > n ? '✓' : n}
+              </div>
+              {i < 3 && <div aria-hidden="true" className={`signup-steps__line${step > n ? ' signup-steps__line--done' : ''}`} />}
+            </li>
+          ))}
+        </ol>
+      </nav>
 
       {/* Step 1 */}
       {step === 1 && (
         <div className="signup-step" key="step1">
           <EyebrowLabel tone="clay">Step 1 of 4</EyebrowLabel>
-          <h2>The basics</h2>
+          <h2 ref={headingRef} tabIndex={-1}>The basics</h2>
           <div className="signup-form">
             <div className="signup-form__row">
               <div className="input-field">
                 <label className="wsc-label" htmlFor="firstName">First name <span style={{color:'var(--clay)'}}>*</span></label>
-                <input id="firstName" className="wsc-input" value={form.firstName} onChange={e => set('firstName', e.target.value)} placeholder="Your first name" autoComplete="given-name" required />
+                <input id="firstName" className="wsc-input" value={form.firstName} onChange={e => set('firstName', e.target.value)} placeholder="Your first name" autoComplete="given-name" enterKeyHint="next" required />
               </div>
               <div className="input-field">
                 <label className="wsc-label" htmlFor="lastName">Last name <span style={{color:'var(--ink-4)'}}>(optional)</span></label>
-                <input id="lastName" className="wsc-input" value={form.lastName} onChange={e => set('lastName', e.target.value)} placeholder="Your last name" autoComplete="family-name" />
+                <input id="lastName" className="wsc-input" value={form.lastName} onChange={e => set('lastName', e.target.value)} placeholder="Your last name" autoComplete="family-name" enterKeyHint="next" />
               </div>
             </div>
             <div className="input-field">
               <label className="wsc-label" htmlFor="email">Email address <span style={{color:'var(--clay)'}}>*</span></label>
-              <input id="email" type="email" className="wsc-input" value={form.email} onChange={e => set('email', e.target.value)} placeholder="you@example.com" autoComplete="email" required />
+              <input id="email" type="email" className="wsc-input" value={form.email} onChange={e => set('email', e.target.value)} placeholder="you@example.com" autoComplete="email" spellCheck={false} enterKeyHint="next" required />
             </div>
             <div className="input-field">
               <label className="wsc-label" htmlFor="phone">Phone <span style={{color:'var(--ink-4)'}}>(optional)</span></label>
-              <input id="phone" type="tel" className="wsc-input" value={form.phone} onChange={e => set('phone', e.target.value)} placeholder="07700 000000" autoComplete="tel" />
+              <input id="phone" type="tel" className="wsc-input" value={form.phone} onChange={e => set('phone', e.target.value)} placeholder="07700 000000" autoComplete="tel" enterKeyHint="next" />
             </div>
             <div>
               <p className="wsc-label" style={{marginBottom:12}}>How did you hear about us?</p>
               <div className="signup-chips">
                 {HEARD_OPTIONS.map(o => (
-                  <button key={o} type="button" className={`signup-chip${form.heard === o ? ' signup-chip--active' : ''}`} onClick={() => set('heard', form.heard === o ? '' : o)}>{o}</button>
+                  <button
+                    key={o}
+                    type="button"
+                    aria-pressed={form.heard === o}
+                    className={`signup-chip${form.heard === o ? ' signup-chip--active' : ''}`}
+                    onClick={() => set('heard', form.heard === o ? '' : o)}
+                  >
+                    {o}
+                  </button>
                 ))}
               </div>
             </div>
@@ -128,15 +160,21 @@ export default function SignupFlow({ meetings, venue }: { meetings: Meeting[]; v
       {step === 2 && (
         <div className="signup-step" key="step2">
           <EyebrowLabel tone="clay">Step 2 of 4</EyebrowLabel>
-          <h2>About you</h2>
+          <h2 ref={headingRef} tabIndex={-1}>About you</h2>
           <div className="signup-form">
             <p className="wsc-label" style={{marginBottom:12}}>How much speaking experience do you have?</p>
             <div className="signup-experience">
               {([['none', 'Total newcomer', "I've never spoken in front of a group before. Or if I have, it was a disaster."],
                 ['some', 'A bit, here and there', "I've done the odd presentation or toast, but nothing regular."],
                 ['lots', "I've spoken plenty", "Presentations, debates, maybe even some Toastmasters. I want to keep improving."]] as const).map(([val, title, body]) => (
-                <button key={val} type="button" className={`signup-exp-card${form.experience === val ? ' signup-exp-card--active' : ''}`} onClick={() => set('experience', val)}>
-                  {form.experience === val && <span className="signup-exp-card__check">&#10003;</span>}
+                <button
+                  key={val}
+                  type="button"
+                  aria-pressed={form.experience === val}
+                  className={`signup-exp-card${form.experience === val ? ' signup-exp-card--active' : ''}`}
+                  onClick={() => set('experience', val)}
+                >
+                  {form.experience === val && <span className="signup-exp-card__check" aria-hidden="true">&#10003;</span>}
                   <h3>{title}</h3>
                   <p>{body}</p>
                 </button>
@@ -149,10 +187,11 @@ export default function SignupFlow({ meetings, venue }: { meetings: Meeting[]; v
                   const active = form.hopes.includes(o)
                   return (
                     <button key={o} type="button"
+                      aria-pressed={active}
                       className={`signup-chip signup-chip--multi${active ? ' signup-chip--multi-active' : ''}`}
                       onClick={() => set('hopes', active ? form.hopes.filter(h => h !== o) : [...form.hopes, o])}
                     >
-                      {active && '✓ '}{o}
+                      {active && <span aria-hidden="true">✓ </span>}{o}
                     </button>
                   )
                 })}
@@ -170,12 +209,13 @@ export default function SignupFlow({ meetings, venue }: { meetings: Meeting[]; v
       {step === 3 && (
         <div className="signup-step" key="step3">
           <EyebrowLabel tone="clay">Step 3 of 4</EyebrowLabel>
-          <h2>Your first visit</h2>
+          <h2 ref={headingRef} tabIndex={-1}>Your first visit</h2>
           <p style={{color:'var(--ink-2)',marginBottom:24}}>Pick a {venue?.meeting_day ?? 'Tuesday'} that works for you. No pressure — you can always come along without booking.</p>
           <div className="signup-meetings">
             {meetings.length === 0 && <p style={{color:'var(--ink-3)'}}>No upcoming meetings scheduled yet. Check back soon.</p>}
             {meetings.map(m => (
               <button key={m.id} type="button"
+                aria-pressed={form.meetingId === m.id}
                 className={`signup-meeting${form.meetingId === m.id ? ' signup-meeting--active' : ''}`}
                 onClick={() => set('meetingId', m.id)}
               >
@@ -188,7 +228,7 @@ export default function SignupFlow({ meetings, venue }: { meetings: Meeting[]; v
                   <strong style={{fontFamily:'var(--serif)',fontSize:18}}>{m.theme || 'Open session'}</strong>
                   <span style={{fontFamily:'var(--mono)',fontSize:12,color:'var(--ink-4)'}}>{venue?.meeting_time ?? '7:00pm'} · {venue?.venue_name ?? 'Winchburgh Community Centre'}</span>
                 </div>
-                <div className={`signup-meeting__radio${form.meetingId === m.id ? ' signup-meeting__radio--active' : ''}`}>
+                <div aria-hidden="true" className={`signup-meeting__radio${form.meetingId === m.id ? ' signup-meeting__radio--active' : ''}`}>
                   {form.meetingId === m.id && '✓'}
                 </div>
               </button>
@@ -205,7 +245,7 @@ export default function SignupFlow({ meetings, venue }: { meetings: Meeting[]; v
               rows={4}
             />
           </details>
-          {submitError && <p className="input-field__error">{submitError}</p>}
+          {submitError && <p role="alert" className="input-field__error">{submitError}</p>}
           <div style={{display:'flex',gap:12,marginTop:8}}>
             <Button variant="ghost" onClick={() => setStep(2)}>Back</Button>
             <Button onClick={handleSubmit} disabled={!step3Valid || submitting}>
@@ -218,9 +258,9 @@ export default function SignupFlow({ meetings, venue }: { meetings: Meeting[]; v
       {/* Step 4 */}
       {step === 4 && (
         <div className="signup-step signup-step--done" key="step4">
-          <div className="signup-done__mark">&#10003;</div>
+          <div className="signup-done__mark" aria-hidden="true">&#10003;</div>
           <EyebrowLabel tone="gold">You&apos;re booked in</EyebrowLabel>
-          <h2>Brilliant, <em style={{fontStyle:'italic',color:'oklch(0.55 0.155 60)'}}>{form.firstName}</em>. We&apos;ll see you then.</h2>
+          <h2 ref={headingRef} tabIndex={-1}>Brilliant, <em style={{fontStyle:'italic',color:'oklch(0.55 0.155 60)'}}>{form.firstName}</em>. We&apos;ll see you then.</h2>
           <p style={{color:'var(--ink-2)',maxWidth:480}}>
             We&apos;ve sent a confirmation to <strong>{form.email}</strong>. Come along and enjoy your first visit — after that, we&apos;ll email you an invite link to set up your member account.
           </p>
@@ -247,7 +287,7 @@ export default function SignupFlow({ meetings, venue }: { meetings: Meeting[]; v
             <p className="wsc-eyebrow" style={{marginBottom:16}}>What to expect</p>
             {['Someone will meet you at the door', `Doors open at ${venue?.meeting_doors_time ?? '6:30pm'}, kettle on, meeting starts at ${venue?.meeting_time ?? '7:00pm'}`, "You don't have to speak — just watch", "Nothing to bring, nothing to pay"].map(item => (
               <div key={item} style={{display:'flex',gap:12,alignItems:'center',padding:'10px 0',borderBottom:'1px solid var(--rule-soft)'}}>
-                <span style={{width:28,height:28,borderRadius:'50%',background:'var(--clay-soft)',display:'inline-flex',alignItems:'center',justifyContent:'center',fontSize:14}}>&#10003;</span>
+                <span aria-hidden="true" style={{width:28,height:28,borderRadius:'50%',background:'var(--clay-soft)',display:'inline-flex',alignItems:'center',justifyContent:'center',fontSize:14}}>&#10003;</span>
                 <span style={{color:'var(--ink-2)'}}>{item}</span>
               </div>
             ))}

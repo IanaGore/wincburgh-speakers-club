@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import { addRole, updateRole, deleteRole, reorderRoles } from './actions'
 
 type Role = { id: string; name: string; slug: string; description: string; resourceCount: number }
@@ -11,6 +12,7 @@ export default function RolesManager({ initialRoles }: { initialRoles: Role[] })
   const router = useRouter()
   const [roles, setRoles] = useState<Role[]>(initialRoles)
   const [dragIndex, setDragIndex] = useState<number | null>(null)
+  const [confirmRole, setConfirmRole] = useState<Role | null>(null)
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
 
@@ -29,8 +31,7 @@ export default function RolesManager({ initialRoles }: { initialRoles: Role[] })
     })
   }
 
-  function handleDelete(r: Role) {
-    if (!window.confirm(`Delete "${r.name}" and all ${r.resourceCount} of its resources?`)) return
+  function executeDelete(r: Role) {
     setRoles((prev) => prev.filter((x) => x.id !== r.id))
     startTransition(async () => {
       try {
@@ -40,6 +41,10 @@ export default function RolesManager({ initialRoles }: { initialRoles: Role[] })
         setError('Could not delete that role. Please reload and try again.')
       }
     })
+  }
+
+  function handleDelete(r: Role) {
+    setConfirmRole(r)
   }
 
   function handleAdd() {
@@ -178,6 +183,22 @@ export default function RolesManager({ initialRoles }: { initialRoles: Role[] })
           + Add role
         </button>
       </div>
+
+      <ConfirmDialog
+        open={Boolean(confirmRole)}
+        title="Delete role?"
+        message={
+          confirmRole
+            ? `Delete "${confirmRole.name}" and all ${confirmRole.resourceCount} of its resources?`
+            : ''
+        }
+        confirmLabel="Delete"
+        destructive
+        onConfirm={() => {
+          if (confirmRole) executeDelete(confirmRole)
+        }}
+        onClose={() => setConfirmRole(null)}
+      />
     </div>
   )
 }

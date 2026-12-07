@@ -2,6 +2,7 @@
 
 import { useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
+import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import {
   addResource,
   updateResource,
@@ -27,6 +28,12 @@ export default function ResourceManager({ roleId, initialResources }: { roleId: 
   const [dragIndex, setDragIndex] = useState<number | null>(null)
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    title: string
+    message: string
+    confirmLabel: string
+    action: () => void
+  } | null>(null)
   const [selectedFiles, setSelectedFiles] = useState<Record<string, File | null>>({})
   const fileInputs = useRef<Record<string, HTMLInputElement | null>>({})
 
@@ -58,8 +65,7 @@ export default function ResourceManager({ roleId, initialResources }: { roleId: 
     })
   }
 
-  function handleDelete(r: Resource) {
-    if (!window.confirm(`Delete "${r.title}"${r.files.length ? ` and its ${r.files.length} attachment(s)` : ''}?`)) return
+  function executeDelete(r: Resource) {
     setResources((prev) => prev.filter((x) => x.id !== r.id))
     startTransition(async () => {
       try {
@@ -68,6 +74,15 @@ export default function ResourceManager({ roleId, initialResources }: { roleId: 
       } catch {
         setError('Could not delete that resource. Please reload and try again.')
       }
+    })
+  }
+
+  function handleDelete(r: Resource) {
+    setPendingConfirm({
+      title: 'Delete resource?',
+      message: `Delete "${r.title}"${r.files.length ? ` and its ${r.files.length} attachment(s)` : ''}?`,
+      confirmLabel: 'Delete',
+      action: () => executeDelete(r),
     })
   }
 
@@ -132,8 +147,7 @@ export default function ResourceManager({ roleId, initialResources }: { roleId: 
     setSelectedFiles((prev) => ({ ...prev, [r.id]: file }))
   }
 
-  function handleDeleteFile(r: Resource, f: ResourceFile) {
-    if (!window.confirm(`Remove "${f.file_name}"?`)) return
+  function executeDeleteFile(r: Resource, f: ResourceFile) {
     setResources((prev) =>
       prev.map((x) => (x.id === r.id ? { ...x, files: x.files.filter((y) => y.id !== f.id) } : x))
     )
@@ -144,6 +158,15 @@ export default function ResourceManager({ roleId, initialResources }: { roleId: 
       } catch {
         setError('Could not remove that attachment. Please reload and try again.')
       }
+    })
+  }
+
+  function handleDeleteFile(r: Resource, f: ResourceFile) {
+    setPendingConfirm({
+      title: 'Remove attachment?',
+      message: `Remove "${f.file_name}"?`,
+      confirmLabel: 'Remove',
+      action: () => executeDeleteFile(r, f),
     })
   }
 
@@ -295,6 +318,16 @@ export default function ResourceManager({ roleId, initialResources }: { roleId: 
           + Add resource
         </button>
       </div>
+
+      <ConfirmDialog
+        open={Boolean(pendingConfirm)}
+        title={pendingConfirm?.title ?? 'Confirm action'}
+        message={pendingConfirm?.message ?? ''}
+        confirmLabel={pendingConfirm?.confirmLabel ?? 'Confirm'}
+        destructive
+        onConfirm={() => pendingConfirm?.action()}
+        onClose={() => setPendingConfirm(null)}
+      />
     </div>
   )
 }

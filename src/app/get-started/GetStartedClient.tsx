@@ -27,13 +27,13 @@ export default function GetStartedClient({ initialIntent, meetings, venue, facil
         <h1>How can we help?</h1>
         <p className="gs-chooser__intro">Choose what best fits what you&apos;re looking for.</p>
         <div className="gs-chooser__cards">
-          <button className="gs-chooser__card" onClick={() => setIntent('attend')}>
-            <span className="gs-chooser__icon" aria-hidden>🎙️</span>
+          <button type="button" className="gs-chooser__card" onClick={() => setIntent('attend')}>
+            <span className="gs-chooser__icon" aria-hidden="true">🎙️</span>
             <strong>Come to a meeting</strong>
             <span>Reserve your spot for an upcoming session — {freeVisitsLabel.toLowerCase()}.</span>
           </button>
-          <button className="gs-chooser__card" onClick={() => setIntent('ask')}>
-            <span className="gs-chooser__icon" aria-hidden>✉️</span>
+          <button type="button" className="gs-chooser__card" onClick={() => setIntent('ask')}>
+            <span className="gs-chooser__icon" aria-hidden="true">✉️</span>
             <strong>Ask a question</strong>
             <span>Send us a message and we&apos;ll get back to you soon.</span>
           </button>
@@ -45,7 +45,7 @@ export default function GetStartedClient({ initialIntent, meetings, venue, facil
   if (intent === 'attend') {
     return (
       <div className="gs-attend">
-        <button className="gs-back" onClick={() => setIntent(null)}>← Back</button>
+        <button type="button" className="gs-back" onClick={() => setIntent(null)}>← Back</button>
         <SignupFlow meetings={meetings} venue={venue ?? null} />
       </div>
     )
@@ -53,7 +53,7 @@ export default function GetStartedClient({ initialIntent, meetings, venue, facil
 
   return (
     <div className="gs-ask">
-      <button className="gs-back" onClick={() => setIntent(null)}>← Back</button>
+      <button type="button" className="gs-back" onClick={() => setIntent(null)}>← Back</button>
       <div className="gs-ask__inner">
         <div className="gs-ask__left">
           <EyebrowLabel tone="clay">Get in touch</EyebrowLabel>
@@ -79,21 +79,21 @@ export default function GetStartedClient({ initialIntent, meetings, venue, facil
               Get directions
             </a>
           </div>
-          <div className="gs-faqs">
+          <section className="gs-faqs" aria-label="Common questions">
             <EyebrowLabel>Common questions</EyebrowLabel>
-            <details className="gs-faq">
+            <details className="gs-faq" name="faq">
               <summary>Do I need to book?</summary>
               <p>No booking needed for your first visit. Just turn up. If you&apos;d like to let us know you&apos;re coming, you can use the form above — but it&apos;s not required.</p>
             </details>
-            <details className="gs-faq">
+            <details className="gs-faq" name="faq">
               <summary>Will I have to speak?</summary>
               <p>Not on your first visit — or your second, or your third. You&apos;re welcome to just watch until you feel ready. Nobody will put you on the spot.</p>
             </details>
-            <details className="gs-faq">
+            <details className="gs-faq" name="faq">
               <summary>What does it cost?</summary>
               <p>{freeVisitsLabel}. After that, membership is £3 per meeting. No hidden costs, no annual fee.</p>
             </details>
-          </div>
+          </section>
         </aside>
       </div>
     </div>
