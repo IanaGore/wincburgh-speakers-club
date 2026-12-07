@@ -1,10 +1,24 @@
 .speeches-page {
-  padding: 2rem clamp(24px, 4vw, 72px);
+  padding: 24px 20px;
   width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+@media (min-width: 768px) {
+  .speeches-page {
+    padding: 32px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .speeches-page {
+    padding: 36px 56px;
+  }
 }
 
 .speeches-header {
-  margin-bottom: 2rem;
+  margin-bottom: 1.75rem;
 }
 
 .speeches-header h1 {
@@ -12,20 +26,27 @@
   font-size: 2rem;
   font-weight: 500;
   color: var(--foreground);
-  margin: 0;
+  margin: 0.25rem 0 0;
 }
 
 .speeches-layout {
   display: grid;
-  grid-template-columns: 1fr 300px;
+  grid-template-columns: 1fr;
   gap: 2rem;
   align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .speeches-layout {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
 }
 
 .speeches-main {
   display: flex;
   flex-direction: column;
-  gap: 2rem;
+  gap: 2.25rem;
+  min-width: 0;
 }
 
 .speeches-section {
@@ -37,15 +58,89 @@
   font-family: var(--serif);
   font-size: 1.4rem;
   font-weight: 500;
-  margin-bottom: 1rem;
+  margin: 0 0 0.5rem;
   color: var(--foreground);
 }
 
 .speeches-section--evals h2 {
-  color: var(--success, #10b981);
+  color: var(--sage);
+}
+
+.speeches-section__hint {
+  font-size: 0.875rem;
+  color: var(--foreground);
+  opacity: 0.72;
+  margin: 0 0 1rem;
 }
 
 .speeches-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+/* ── Timeline Filter Bar ──────────────────────────────────── */
+
+.speech-timeline__controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+@media (min-width: 768px) {
+  .speech-timeline__controls {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.speech-timeline__pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.speech-filter-pill {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--r-pill);
+  border: 1px solid oklch(1 0 0 / 0.22);
+  background: oklch(1 0 0 / 0.04);
+  color: var(--foreground);
+  font-family: var(--sans);
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+@media (min-width: 768px) {
+  .speech-filter-pill {
+    min-height: 36px;
+    padding: 0 12px;
+  }
+}
+
+.speech-filter-pill:hover {
+  background: oklch(1 0 0 / 0.1);
+}
+
+.speech-filter-pill.is-active {
+  background: var(--clay);
+  border-color: var(--clay);
+  color: oklch(0.99 0.005 80);
+}
+
+.speech-timeline__search {
+  max-width: 280px;
+  height: 44px;
+}
+
+/* ── Speech Cards (Light .wsc-card Surface) ───────────────── */
+
+.speech-entry {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
@@ -56,32 +151,46 @@
   justify-content: space-between;
   align-items: flex-start;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 0.75rem;
 }
 
 .speech-card__body {
-  flex: 1;
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.speech-card__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.45rem;
 }
 
 .speech-card__title {
-  font-size: 1.05rem;
+  font-size: 1.15rem;
   font-weight: 600;
   color: var(--ink);
   margin: 0 0 0.25rem;
 }
 
+.speech-card__title--untitled {
+  color: var(--ink-3);
+  font-style: italic;
+}
+
 .speech-card__meta {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  font-size: 0.9rem;
+  gap: 0.4rem;
+  font-family: var(--mono);
+  font-size: 0.8rem;
   color: var(--ink-3);
   flex-wrap: wrap;
 }
 
 .speech-card__date {
   font-family: var(--mono);
-  font-size: 0.85rem;
+  font-size: 0.82rem;
   color: var(--ink-3);
   white-space: nowrap;
 }
@@ -89,11 +198,14 @@
 .speech-card__actions {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
-.speech-card--eval-border {
-  border-left: 3px solid var(--success, #10b981);
+.speech-btn--active {
+  background: var(--clay-soft);
+  border-color: var(--clay);
+  color: var(--clay-deep);
 }
 
 .speech-card__details {
@@ -101,108 +213,356 @@
   color: var(--ink-2);
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
-  margin: 0.75rem 0;
+  gap: 0.25rem;
 }
 
-.speech-card__feedback {
-  background: oklch(0.12 0.01 260 / 0.6);
-  padding: 1rem;
-  border-radius: var(--r-md);
-  border-left: 3px solid var(--primary);
-}
-
-.speech-card__feedback-heading {
-  font-family: var(--mono);
-  font-size: 0.75rem;
-  color: var(--ink-4);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  margin: 0 0 0.5rem;
-}
-
-.speech-card__feedback-body {
-  white-space: pre-wrap;
-  font-size: 0.9rem;
-  line-height: 1.6;
+.speech-card__focus-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  align-self: flex-start;
+  margin-top: 0.25rem;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  background: var(--paper-2);
+  border: 1px solid var(--rule);
   color: var(--ink-2);
-  margin: 0;
+  font-size: 0.82rem;
 }
 
-.speech-card__empty {
-  text-align: center;
-  color: var(--ink-4);
-  font-family: var(--mono);
-  font-size: 0.85rem;
+.speech-card__aim {
+  font-size: 0.88rem;
+  color: var(--ink-2);
+  margin: 0.35rem 0 0;
 }
 
-.speeches-section__hint {
-  font-size: 0.85rem;
-  color: var(--foreground);
-  opacity: 0.6;
-  margin-bottom: 1rem;
-  margin-top: 0;
+.speech-card__speaker {
+  font-size: 0.9rem;
+  color: var(--ink-2);
+  margin: 0.2rem 0 0;
+}
+
+.speech-card--eval-border {
+  border-left: 4px solid var(--sage);
 }
 
 .speech-card--eval-padded {
   padding: 1.5rem;
 }
 
-.speech-card__speaker {
+/* ── Feedback & Audience Slips inside .wsc-card ───────────── */
+
+.speech-card__feedback {
+  background: var(--paper-2);
+  padding: 1rem;
+  border-radius: var(--r-md);
+  border-left: 3px solid var(--clay);
+}
+
+.speech-card__feedback-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.speech-card__feedback-heading {
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  color: var(--ink-3);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin: 0;
+}
+
+.speech-card__eec {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
   font-size: 0.9rem;
+  color: var(--ink);
+}
+
+.speech-card__feedback-body {
+  white-space: pre-wrap;
+  font-size: 0.9rem;
+  line-height: 1.55;
   color: var(--ink-2);
-  margin: 0.2rem 0 0.75rem;
+  margin: 0.15rem 0 0;
+}
+
+.speech-card__audience {
+  background: var(--paper-2);
+  padding: 0.9rem 1rem;
+  border-radius: var(--r-md);
+  border: 1px solid var(--rule-soft);
+}
+
+.speech-audience-list {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.speech-audience-list__item {
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--rule-soft);
+}
+
+.speech-audience-list__item:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+
+.speech-audience-list__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.speech-audience-list__note {
+  font-size: 0.9rem;
+  color: var(--ink);
+  margin: 0;
+}
+
+.speech-audience-list__meta {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--ink-3);
+}
+
+.speech-card__empty {
+  text-align: center;
+  color: var(--ink-3);
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  padding: 1.5rem;
 }
 
 .speech-delete-btn {
   background: none;
   border: none;
-  color: var(--error, #ef4444);
-  font-size: 0.8rem;
+  color: oklch(0.48 0.18 25);
+  font-size: 0.82rem;
+  font-weight: 600;
   cursor: pointer;
-  padding: 0;
+  min-height: 44px;
+  padding: 0 6px;
   text-decoration: underline;
 }
 
-/* Sidebar */
+@media (min-width: 768px) {
+  .speech-delete-btn {
+    min-height: 36px;
+  }
+}
+
+/* ── Inline Edit & Private Notes Forms ────────────────────── */
+
+.speech-edit-form,
+.speech-private-drawer,
+.audience-slip-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.speech-private-drawer,
+.audience-slip-form {
+  margin-top: 0.5rem;
+  padding: 1rem;
+  border-radius: var(--r-md);
+  background: var(--paper-2);
+  border: 1px solid var(--rule);
+}
+
+.speech-private-drawer__banner {
+  font-size: 0.82rem;
+  color: var(--ink-2);
+  background: var(--clay-soft);
+  border-radius: var(--r-sm);
+  padding: 0.5rem 0.75rem;
+}
+
+.speech-edit-form__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.speech-edit-form__grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.85rem;
+}
+
+@media (min-width: 640px) {
+  .speech-edit-form__grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.speech-edit-form__field {
+  display: flex;
+  flex-direction: column;
+}
+
+.speech-edit-form__field--full {
+  grid-column: 1 / -1;
+}
+
+.speech-edit-form__textarea {
+  min-height: 76px;
+}
+
+.speech-edit-form__note {
+  font-size: 0.78rem;
+  color: var(--ink-3);
+  margin-top: 0.25rem;
+}
+
+.speech-edit-form__alert {
+  color: oklch(0.46 0.18 25);
+  background: oklch(0.95 0.04 25);
+  border: 1px solid oklch(0.80 0.10 25);
+  border-radius: var(--r-sm);
+  padding: 0.5rem 0.75rem;
+  font-size: 0.85rem;
+  margin: 0;
+}
+
+.speech-edit-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.audience-slip-form__anon {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--ink-2);
+  cursor: pointer;
+  min-height: 44px;
+}
+
+/* ── Evaluation Guide & Form ──────────────────────────────── */
+
+.speech-eval-guide {
+  margin: 0.75rem 0;
+}
+
+.speech-eval-guide__toggle {
+  background: none;
+  border: none;
+  padding: 0;
+  min-height: 44px;
+  color: var(--clay-deep);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+@media (min-width: 768px) {
+  .speech-eval-guide__toggle {
+    min-height: 32px;
+  }
+}
+
+.speech-eval-guide__box {
+  margin-top: 0.5rem;
+  padding: 0.85rem 1rem;
+  border-radius: var(--r-md);
+  background: var(--paper-2);
+  border: 1px solid var(--rule);
+  font-size: 0.86rem;
+  color: var(--ink-2);
+}
+
+.speech-eval-guide__aim,
+.speech-eval-guide__eec {
+  margin: 0;
+}
+
+.speech-eval-guide__eec {
+  margin-top: 0.5rem;
+  color: var(--ink-3);
+}
+
+.speech-eval-guide__list {
+  margin: 0.45rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.speech-feedback-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  margin-top: 0.5rem;
+}
+
+.speech-feedback-form__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.speech-feedback-form__saved {
+  color: oklch(0.40 0.12 160);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+/* ── Sidebar ──────────────────────────────────────────────── */
+
 .speeches-sidebar {
-  position: sticky;
-  top: 80px;
+  position: static;
   padding: 1.5rem;
+}
+
+@media (min-width: 1024px) {
+  .speeches-sidebar {
+    position: sticky;
+    top: 80px;
+  }
 }
 
 .speeches-sidebar h2 {
   font-family: var(--serif);
-  font-size: 1.1rem;
+  font-size: 1.2rem;
   font-weight: 500;
   color: var(--ink);
   margin: 0 0 0.25rem;
 }
 
 .speeches-sidebar__hint {
-  font-size: 0.78rem;
-  color: var(--ink-4);
+  font-size: 0.82rem;
+  color: var(--ink-3);
   margin: 0 0 1rem;
 }
 
 .speeches-form {
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
+  gap: 0.85rem;
 }
 
 .speeches-form__field {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
 }
 
-.speech-card__role-name {
-  font-weight: 600;
-  color: var(--ink);
-}
-
-/* Confirmation / error states in sidebar */
 .speeches-confirm,
 .speeches-error {
   display: flex;
@@ -215,13 +575,13 @@
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: rgba(16, 185, 129, 0.15);
-  border: 2px solid rgba(16, 185, 129, 0.4);
+  background: var(--sage-soft);
+  border: 2px solid var(--sage);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 1.1rem;
-  color: var(--success, #10b981);
+  color: oklch(0.36 0.08 200);
   margin-bottom: 0.25rem;
 }
 
@@ -236,28 +596,18 @@
 
 .speeches-confirm__link {
   font-size: 0.875rem;
-  color: var(--primary);
+  color: var(--clay-deep);
   text-decoration: underline;
   margin-top: 0.25rem;
 }
 
 .speeches-error__message {
   font-size: 0.875rem;
-  color: var(--error, #ef4444);
+  color: oklch(0.48 0.18 25);
   margin: 0;
 }
 
-@media (max-width: 767px) {
-  .speeches-layout {
-    grid-template-columns: 1fr;
-  }
-
-  .speeches-sidebar {
-    position: static;
-  }
-}
-
-/* ── Pathway Tracker ─────────────────────────────────────── */
+/* ── Pathway Tracker (Inside Light .wsc-card) ─────────────── */
 
 .pathway-tracker {
   display: flex;
@@ -279,31 +629,31 @@
 
 .pathway-section__title {
   font-family: var(--mono);
-  font-size: 0.72rem;
+  font-size: 0.74rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 
 .pathway-section__count {
   font-family: var(--mono);
-  font-size: 0.72rem;
-  color: var(--ink-4);
+  font-size: 0.74rem;
+  color: var(--ink-3);
 }
 
 .pathway-section__bar {
-  height: 3px;
-  background: oklch(0.22 0.01 260);
-  border-radius: 2px;
+  height: 5px;
+  background: var(--paper-3);
+  border-radius: var(--r-pill);
   overflow: hidden;
   margin-bottom: 0.75rem;
 }
 
 .pathway-section__bar-fill {
   height: 100%;
-  background: var(--primary);
-  border-radius: 2px;
+  background: var(--clay);
+  border-radius: var(--r-pill);
   transition: width 0.3s ease;
 }
 
@@ -316,8 +666,8 @@
   display: flex;
   align-items: flex-start;
   gap: 0.75rem;
-  padding: 0.6rem 0;
-  border-bottom: 1px solid oklch(0.2 0.01 260 / 0.5);
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--rule-soft);
   flex-wrap: wrap;
 }
 
@@ -329,80 +679,126 @@
   display: flex;
   align-items: flex-start;
   gap: 0.75rem;
-  flex: 1;
+  flex: 1 1 220px;
 }
 
 .pathway-item__check {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   border-radius: 4px;
-  border: 2px solid var(--ink-4);
+  border: 2px solid var(--rule);
   flex-shrink: 0;
   margin-top: 2px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .pathway-item__check--done {
-  background: var(--primary);
-  border-color: var(--primary);
-  color: #000;
+  background: var(--clay);
+  border-color: var(--clay);
+  color: var(--paper);
   font-weight: 700;
 }
 
 .pathway-item__text {
   display: flex;
   flex-direction: column;
-  gap: 0.1rem;
+  gap: 0.15rem;
+}
+
+.pathway-item__title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
 }
 
 .pathway-item__code {
   font-family: var(--mono);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
-  color: var(--ink-3);
+  color: var(--clay-deep);
   letter-spacing: 0.04em;
 }
 
 .pathway-item__name {
-  font-size: 0.9rem;
-  color: var(--ink-2);
+  font-size: 0.92rem;
+  color: var(--ink);
+  font-weight: 500;
 }
 
 .pathway-item--done .pathway-item__name {
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 
 .pathway-item__detail {
   font-size: 0.78rem;
-  color: var(--ink-4);
+  color: var(--ink-3);
   font-family: var(--mono);
-  margin-top: 0.1rem;
 }
 
 .pathway-item__right {
   margin-left: auto;
-  padding-top: 2px;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
 }
 
 .pathway-item__mark-btn,
 .pathway-item__undo {
   background: none;
   border: none;
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   cursor: pointer;
-  padding: 0;
+  min-height: 44px;
+  padding: 0 4px;
   text-decoration: underline;
 }
 
+@media (min-width: 768px) {
+  .pathway-item__mark-btn,
+  .pathway-item__undo {
+    min-height: 32px;
+  }
+}
+
 .pathway-item__mark-btn {
-  color: var(--ink-3);
+  color: var(--clay-deep);
+  font-weight: 500;
 }
 
 .pathway-item__undo {
-  color: var(--ink-4);
+  color: var(--ink-3);
+}
+
+.pathway-item__attempts {
+  width: 100%;
+  list-style: none;
+  margin: 0.25rem 0 0;
+  padding: 0.55rem 0.75rem 0.55rem calc(20px + 0.75rem);
+  background: var(--paper-2);
+  border-radius: var(--r-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.pathway-item__attempt-row {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  font-size: 0.84rem;
+  color: var(--ink);
+}
+
+.pathway-item__attempt-meta {
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  color: var(--ink-3);
 }
 
 .pathway-item__form {
@@ -411,13 +807,140 @@
   flex-wrap: wrap;
   gap: 0.5rem;
   align-items: center;
-  padding-left: calc(18px + 0.75rem);
+  padding-left: calc(20px + 0.75rem);
   margin-top: 0.25rem;
 }
 
 .pathway-item__form-input {
-  flex: 1;
-  min-width: 140px;
-  font-size: 0.85rem !important;
-  padding: 0.4rem 0.6rem !important;
+  flex: 1 1 160px;
+  height: 44px;
+  font-size: 0.88rem;
+}
+
+/* ── Record of Achievement & Role History ─────────────────── */
+
+.roa-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.roa-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.roa-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.roa-count-pill {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  padding: 0.45rem 0.85rem;
+  border-radius: var(--r-md);
+  background: var(--paper-2);
+  border: 1px solid var(--rule);
+}
+
+.roa-count-pill__num {
+  font-family: var(--serif);
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.roa-count-pill__label {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--ink-3);
+}
+
+.roa-roles-toggle {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.roa-roles-list {
+  width: 100%;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.roa-roles-list__item {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--rule-soft);
+  font-size: 0.88rem;
+  color: var(--ink-2);
+}
+
+.roa-roles-list__item:last-child {
+  border-bottom: none;
+}
+
+/* ── Printable Record of Achievement ──────────────────────── */
+
+.print-only {
+  display: none;
+}
+
+@media print {
+  .portal-root {
+    background: white !important;
+    color: black !important;
+  }
+
+  .speeches-layout {
+    display: block !important;
+  }
+
+  .roa-print {
+    display: block !important;
+    color: black !important;
+  }
+
+  .roa-print__header {
+    margin-bottom: 1.5rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 2px solid #222;
+  }
+
+  .roa-print__header h1,
+  .roa-print h2 {
+    color: black !important;
+    margin: 1rem 0 0.5rem;
+  }
+
+  .roa-print__table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 1.25rem;
+    font-size: 11px;
+  }
+
+  .roa-print__table th,
+  .roa-print__table td {
+    border: 1px solid #bbb;
+    padding: 6px 8px;
+    text-align: left;
+  }
+
+  .roa-print__table th {
+    background: #f2f2f2;
+  }
 }

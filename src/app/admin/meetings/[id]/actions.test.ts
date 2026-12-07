@@ -4,11 +4,21 @@ const mocks = vi.hoisted(() => ({
   createClient: vi.fn(),
   revalidatePath: vi.fn(),
   checkAdmin: vi.fn(),
+  syncAssignmentToSpeech: vi.fn(),
+  unlinkSpeechFromAssignment: vi.fn(),
 }))
 
 vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath }))
 vi.mock('@/utils/supabase/server', () => ({ createClient: mocks.createClient }))
 vi.mock('@/utils/supabase/auth-helpers', () => ({ checkAdmin: mocks.checkAdmin }))
+vi.mock('@/lib/speech-sync', async () => {
+  const actual = await vi.importActual<typeof import('@/lib/speech-sync')>('@/lib/speech-sync')
+  return {
+    ...actual,
+    syncAssignmentToSpeech: mocks.syncAssignmentToSpeech,
+    unlinkSpeechFromAssignment: mocks.unlinkSpeechFromAssignment,
+  }
+})
 
 import {
   addCustomRole,
@@ -74,20 +84,27 @@ describe('meeting management actions', () => {
     })
 
     it('updates date, theme, and agenda_notes and revalidates paths', async () => {
-      const updateEqSpy = vi.fn().mockResolvedValue({ error: null })
+      const updateNotSpy = vi.fn().mockResolvedValue({ error: null })
+      const updateEqSpy = vi.fn(() => ({ not: updateNotSpy }))
+      updateEqSpy.mockResolvedValue({ error: null })
       const updateSpy = vi.fn(() => ({ eq: updateEqSpy }))
 
       mocks.createClient.mockResolvedValueOnce({
-        from: vi.fn(() => ({
-          select: vi.fn(() => ({
-            eq: vi.fn(() => ({
-              neq: vi.fn(() => ({
-                limit: vi.fn().mockResolvedValue({ data: [], error: null }),
+        from: vi.fn((table: string) => {
+          if (table === 'speeches') {
+            return { update: vi.fn(() => ({ eq: vi.fn(() => ({ not: updateNotSpy })) })) }
+          }
+          return {
+            select: vi.fn(() => ({
+              eq: vi.fn(() => ({
+                neq: vi.fn(() => ({
+                  limit: vi.fn().mockResolvedValue({ data: [], error: null }),
+                })),
               })),
             })),
-          })),
-          update: updateSpy,
-        })),
+            update: updateSpy,
+          }
+        }),
       })
 
       const res = await updateMeetingDetails(
@@ -304,7 +321,7 @@ describe('meeting management actions', () => {
               eq: vi.fn(() => ({
                 eq: vi.fn(() => ({
                   single: vi.fn().mockResolvedValue({
-                    data: { member_id: null },
+                    data: { member_id: null, role_name: 'Timekeeper' },
                     error: null,
                   }),
                 })),
@@ -319,7 +336,7 @@ describe('meeting management actions', () => {
               eq: vi.fn(() => ({
                 eq: vi.fn(() => ({
                   single: vi.fn().mockResolvedValue({
-                    data: { member_id: 'u1' },
+                    data: { member_id: 'u1', role_name: 'Timekeeper' },
                     error: null,
                   }),
                 })),
@@ -334,7 +351,7 @@ describe('meeting management actions', () => {
               eq: vi.fn(() => ({
                 eq: vi.fn(() => ({
                   single: vi.fn().mockResolvedValue({
-                    data: { member_id: 'u2' },
+                    data: { member_id: 'u2', role_name: 'Timekeeper' },
                     error: null,
                   }),
                 })),
@@ -410,7 +427,11 @@ describe('meeting management actions', () => {
     })
 
     it('inserts role with optional member_id', async () => {
-      const insertSpy = vi.fn().mockResolvedValue({ error: null })
+      const insertSpy = vi.fn(() => ({
+        select: vi.fn(() => ({
+          single: vi.fn().mockResolvedValue({ data: { id: 'a-new' }, error: null }),
+        })),
+      }))
 
       mocks.createClient.mockResolvedValueOnce({
         from: vi.fn(() => ({

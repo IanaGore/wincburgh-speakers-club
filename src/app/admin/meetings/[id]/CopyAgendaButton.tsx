@@ -3,12 +3,14 @@
 import { groupAssignments } from '@/lib/assignments'
 
 type AgendaAssignment = {
+  id?: string
   role_name: string
   member_id?: string | null
   profiles?: { full_name?: string | null } | null
   speech_title?: string | null
   speech_level?: string | null
   speech_length?: string | null
+  chair_intro?: string | null
 }
 
 export default function CopyAgendaButton({ meeting }: { meeting: {
@@ -43,6 +45,9 @@ export default function CopyAgendaButton({ meeting }: { meeting: {
         const level  = speech.speech_level ? `[${speech.speech_level}] ` : ''
         const length = speech.speech_length ? ` (${speech.speech_length})` : ''
         text += `  _${level}"${speech.speech_title}"${length}_\n`
+      }
+      if (speech.member_id && speech.chair_intro) {
+        text += `  _Aim: ${speech.chair_intro}_\n`
       }
       if (evaluator) {
         const evalName = evaluator.member_id ? (evaluator.profiles?.full_name || 'Member') : 'OPEN'

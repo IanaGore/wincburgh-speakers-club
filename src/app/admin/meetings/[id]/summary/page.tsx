@@ -25,13 +25,30 @@ export default async function MeetingSummaryPage({ params }: { params: Promise<{
   const { id } = await params
   const supabase = await createClient()
 
-  const { data: meeting } = await supabase
-    .from('meetings')
-    .select('*, meeting_assignments(*, profiles(full_name))')
-    .eq('id', id)
-    .single()
+  const [{ data: meeting }, { data: linkedSpeeches }] = await Promise.all([
+    supabase
+      .from('meetings')
+      .select('*, meeting_assignments(*, profiles(full_name))')
+      .eq('id', id)
+      .single(),
+    supabase
+      .from('speeches')
+      .select('meeting_assignment_id, chair_intro, actual_length')
+      .eq('meeting_id', id)
+      .not('meeting_assignment_id', 'is', null),
+  ])
 
   if (!meeting) notFound()
+
+  const speechMetaByAssignment = new Map<
+    string,
+    { chair_intro: string | null; actual_length: string | null }
+  >(
+    (linkedSpeeches ?? []).map(s => [
+      s.meeting_assignment_id as string,
+      { chair_intro: s.chair_intro, actual_length: s.actual_length },
+    ]),
+  )
 
   const { data: allMembers } = await supabase
     .from('profiles')
@@ -119,6 +136,11 @@ export default async function MeetingSummaryPage({ params }: { params: Promise<{
                 {speech.speech_level && <span style={{ color: 'var(--clay)', marginRight: '0.4rem' }}>[{speech.speech_level}]</span>}
                 <em>&quot;{speech.speech_title}&quot;</em>
                 {speech.speech_length && <span style={{ marginLeft: '0.4rem', color: 'var(--ink-4)' }}>({speech.speech_length})</span>}
+              </div>
+            )}
+            {speech.member_id && speechMetaByAssignment.get(speech.id)?.chair_intro && (
+              <div style={{ paddingLeft: '1rem', marginTop: '0.25rem', fontSize: '0.85rem', color: 'var(--ink-3)' }}>
+                <strong>Aim:</strong> {speechMetaByAssignment.get(speech.id)?.chair_intro}
               </div>
             )}
             {evaluator && (

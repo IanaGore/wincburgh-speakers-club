@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build --turbopack",
     "start": "next start",
-    "lint": "eslint",
+    "lint": "eslint --cache",
     "test:e2e": "playwright test",
     "check:migrations": "node scripts/check-migration-grants.mjs",
     "test": "vitest run"

@@ -37,13 +37,31 @@ export default async function ManageMeetingPage({
   const supabase = await createClient()
   const { id } = await params
 
-  const { data: meeting } = await supabase
-    .from('meetings')
-    .select('*, meeting_assignments(*, profiles(full_name))')
-    .eq('id', id)
-    .single()
+  const [{ data: meeting }, { data: linkedSpeeches }] = await Promise.all([
+    supabase
+      .from('meetings')
+      .select('*, meeting_assignments(*, profiles(full_name))')
+      .eq('id', id)
+      .single(),
+    supabase
+      .from('speeches')
+      .select('meeting_assignment_id, chair_intro')
+      .eq('meeting_id', id)
+      .not('meeting_assignment_id', 'is', null),
+  ])
 
   if (!meeting) return <div>Meeting not found</div>
+
+  const introByAssignment = new Map<string, string | null>(
+    (linkedSpeeches ?? []).map(s => [s.meeting_assignment_id as string, s.chair_intro]),
+  )
+  const meetingForCopy = {
+    ...meeting,
+    meeting_assignments: (meeting.meeting_assignments ?? []).map((a: AssignmentRecord) => ({
+      ...a,
+      chair_intro: introByAssignment.get(a.id) ?? null,
+    })),
+  }
 
   let members: MemberOption[] = []
   const { data: rpcData, error: rpcError } = await supabase.rpc('get_member_directory')
@@ -110,7 +128,7 @@ export default async function ManageMeetingPage({
         <div className="wsc-card meeting-manage__roles-card">
           <div className="meeting-manage__card-header">
             <h2 className="meeting-manage__card-title">Roles</h2>
-            <CopyAgendaButton meeting={meeting} />
+            <CopyAgendaButton meeting={meetingForCopy} />
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column' }}>

@@ -1,87 +1,184 @@
 'use client'
 
-import { useState } from 'react'
-import { markPathwayComplete, unmarkPathwayComplete } from './actions'
-import { PATHWAY_DEFINITIONS } from '@/lib/pathways'
-
-type ProgressEntry = {
-  pathway_code: string
-  completed: boolean
-  completed_at: string | null
-  speech_title: string | null
-}
+import { useState, useTransition } from 'react'
+import { useRouter } from 'next/navigation'
+import type { PathwaySummaryItem } from '@/lib/pathways'
+import { unmarkPathwayComplete, updatePathwayProgress } from './actions'
+import { fmtDate } from './types'
 
 interface PathwayTrackerProps {
-  progress: ProgressEntry[]
+  summary: PathwaySummaryItem[]
 }
 
-function fmtDate(dateStr: string) {
-  return new Date(dateStr).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+function outcomeLabel(status: string): string {
+  if (status === 'passed') return 'Passed'
+  if (status === 'retry') return 'Try again'
+  if (status === 'planned') return 'Planned'
+  return 'Delivered'
 }
 
-function PathwayItem({
-  code,
-  name,
-  entry,
-}: {
-  code: string
-  name: string
-  entry: ProgressEntry | undefined
-}) {
+function PathwayItemRow({ item }: { item: PathwaySummaryItem }) {
+  const router = useRouter()
   const [showForm, setShowForm] = useState(false)
-  const done = entry?.completed ?? false
+  const [showAttempts, setShowAttempts] = useState(false)
+  const [title, setTitle] = useState(item.manualEntry?.speech_title ?? '')
+  const [completedAt, setCompletedAt] = useState(item.manualEntry?.completed_at ?? '')
+  const [error, setError] = useState<string | null>(null)
+  const [isPending, startTransition] = useTransition()
+
+  const hasManualCompletion = Boolean(item.manualEntry?.completed)
+
+  function openForm() {
+    setTitle(item.manualEntry?.speech_title ?? item.primaryTitle ?? '')
+    setCompletedAt(item.manualEntry?.completed_at ?? item.completedAt ?? '')
+    setError(null)
+    setShowForm(s => !s)
+  }
+
+  function handleSave(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    setError(null)
+
+    const fd = new FormData()
+    fd.set('pathwayCode', item.code)
+    fd.set('speechTitle', title)
+    fd.set('completedAt', completedAt)
+
+    startTransition(async () => {
+      try {
+        const res = await updatePathwayProgress(fd)
+        if (res?.error) {
+          setError(res.error)
+          return
+        }
+        setShowForm(false)
+        router.refresh()
+      } catch {
+        setError('Could not update pathway progress.')
+      }
+    })
+  }
+
+  function handleUndo() {
+    const fd = new FormData()
+    fd.set('pathwayCode', item.code)
+    startTransition(async () => {
+      await unmarkPathwayComplete(fd)
+      router.refresh()
+    })
+  }
 
   return (
-    <div className={`pathway-item${done ? ' pathway-item--done' : ''}`}>
+    <div className={`pathway-item${item.completed ? ' pathway-item--done' : ''}`}>
       <div className="pathway-item__left">
-        <span className={`pathway-item__check${done ? ' pathway-item__check--done' : ''}`}>
-          {done ? '✓' : ''}
+        <span className={`pathway-item__check${item.completed ? ' pathway-item__check--done' : ''}`}>
+          {item.completed ? '✓' : ''}
         </span>
         <div className="pathway-item__text">
-          <span className="pathway-item__code">{code}</span>
-          <span className="pathway-item__name">{name}</span>
-          {done && (entry?.speech_title || entry?.completed_at) && (
+          <div className="pathway-item__title-row">
+            <span className="pathway-item__code">{item.code}</span>
+            <span className="pathway-item__name">{item.name}</span>
+            {item.attemptCount > 0 && (
+              <span className="wsc-tag">
+                {item.attemptCount} {item.attemptCount === 1 ? 'speech' : 'speeches'}
+              </span>
+            )}
+            {!item.completed && item.latestOutcome === 'retry' && (
+              <span className="wsc-tag wsc-tag-gold">Try again</span>
+            )}
+          </div>
+          {item.completed && (item.primaryTitle || item.completedAt) && (
             <span className="pathway-item__detail">
-              {entry?.speech_title && `"${entry.speech_title}"`}
-              {entry?.speech_title && entry?.completed_at && ' · '}
-              {entry?.completed_at && fmtDate(entry.completed_at)}
+              {item.primaryTitle && `"${item.primaryTitle}"`}
+              {item.primaryTitle && item.completedAt && ' · '}
+              {item.completedAt && fmtDate(item.completedAt)}
             </span>
           )}
         </div>
       </div>
+
       <div className="pathway-item__right">
-        {done ? (
-          <form action={unmarkPathwayComplete}>
-            <input type="hidden" name="pathwayCode" value={code} />
-            <button type="submit" className="pathway-item__undo">Undo</button>
-          </form>
-        ) : (
+        {item.attemptCount > 0 && (
           <button
             type="button"
             className="pathway-item__mark-btn"
-            onClick={() => setShowForm(s => !s)}
+            onClick={() => setShowAttempts(a => !a)}
           >
-            {showForm ? 'Cancel' : 'Mark done'}
+            {showAttempts ? 'Hide attempts' : `Attempts (${item.attemptCount})`}
           </button>
         )}
+
+        {hasManualCompletion ? (
+          <>
+            <button
+              type="button"
+              className="pathway-item__mark-btn"
+              onClick={openForm}
+            >
+              {showForm ? 'Cancel' : 'Edit'}
+            </button>
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={handleUndo}
+              className="pathway-item__undo"
+            >
+              Undo
+            </button>
+          </>
+        ) : !item.completed ? (
+          <button
+            type="button"
+            className="pathway-item__mark-btn"
+            onClick={openForm}
+          >
+            {showForm ? 'Cancel' : 'Mark pre-portal'}
+          </button>
+        ) : null}
       </div>
-      {showForm && !done && (
-        <form action={markPathwayComplete} className="pathway-item__form">
-          <input type="hidden" name="pathwayCode" value={code} />
+
+      {showAttempts && item.attempts.length > 0 && (
+        <ul className="pathway-item__attempts">
+          {item.attempts.map(attempt => (
+            <li key={attempt.id} className="pathway-item__attempt-row">
+              <span>{attempt.title}</span>
+              <span className="pathway-item__attempt-meta">
+                {attempt.speech_date ? fmtDate(attempt.speech_date) : 'No date'} ·{' '}
+                {outcomeLabel(attempt.effectiveStatus)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {showForm && (
+        <form onSubmit={handleSave} className="pathway-item__form">
           <input
             type="text"
-            name="speechTitle"
+            maxLength={200}
             placeholder="Speech title (optional)"
             className="wsc-input pathway-item__form-input"
+            value={title}
+            onChange={e => setTitle(e.target.value)}
           />
           <input
             type="date"
-            name="completedAt"
             className="wsc-input pathway-item__form-input"
+            value={completedAt}
+            onChange={e => setCompletedAt(e.target.value)}
           />
-          <button type="submit" className="wsc-btn wsc-btn-primary wsc-btn-sm">
-            Confirm
+          <button
+            type="submit"
+            disabled={isPending}
+            className="wsc-btn wsc-btn-primary wsc-btn-sm"
+          >
+            {isPending ? 'Saving…' : 'Confirm'}
           </button>
+          {error && (
+            <p role="alert" className="speech-edit-form__alert" style={{ width: '100%' }}>
+              {error}
+            </p>
+          )}
         </form>
       )}
     </div>
@@ -91,20 +188,19 @@ function PathwayItem({
 function PathwaySection({
   title,
   items,
-  progress,
 }: {
   title: string
-  items: readonly { code: string; name: string }[]
-  progress: ProgressEntry[]
+  items: PathwaySummaryItem[]
 }) {
-  const progressMap = Object.fromEntries(progress.map(p => [p.pathway_code, p]))
-  const doneCount = items.filter(i => progressMap[i.code]?.completed).length
+  const doneCount = items.filter(i => i.completed).length
 
   return (
     <div className="pathway-section">
       <div className="pathway-section__header">
         <span className="pathway-section__title">{title}</span>
-        <span className="pathway-section__count">{doneCount} of {items.length}</span>
+        <span className="pathway-section__count">
+          {doneCount} of {items.length}
+        </span>
       </div>
       <div className="pathway-section__bar">
         <div
@@ -114,33 +210,27 @@ function PathwaySection({
       </div>
       <div className="pathway-section__items">
         {items.map(item => (
-          <PathwayItem
-            key={item.code}
-            code={item.code}
-            name={item.name}
-            entry={progressMap[item.code]}
-          />
+          <PathwayItemRow key={item.code} item={item} />
         ))}
       </div>
     </div>
   )
 }
 
-export default function PathwayTracker({ progress }: PathwayTrackerProps) {
+export default function PathwayTracker({ summary }: PathwayTrackerProps) {
+  const foundation = summary.filter(i => i.tier === 'foundation')
+  const advanced = summary.filter(i => i.tier === 'advanced')
+
   return (
-    <section className="speeches-section">
-      <h2>Pathway Progress</h2>
-      <div className="pathway-tracker">
-        <PathwaySection
-          title="Foundation"
-          items={PATHWAY_DEFINITIONS.foundation}
-          progress={progress}
-        />
-        <PathwaySection
-          title="Advanced"
-          items={PATHWAY_DEFINITIONS.advanced}
-          progress={progress}
-        />
+    <section className="speeches-section no-print">
+      <h2>ASC Pathway Progress</h2>
+      <p className="speeches-section__hint">
+        Track completed F1–F5 and A1–A5 levels. Adding a title or date to a pre-portal level also
+        adds it to My Speeches above.
+      </p>
+      <div className="wsc-card pathway-tracker">
+        <PathwaySection title="Foundation Certificate (F1–F5)" items={foundation} />
+        <PathwaySection title="Certificate of Achievement (A1–A5)" items={advanced} />
       </div>
     </section>
   )

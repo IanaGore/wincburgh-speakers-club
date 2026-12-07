@@ -4,6 +4,11 @@ import { revalidatePath } from 'next/cache'
 import { createClient } from '@/utils/supabase/server'
 import { checkAdmin } from '@/utils/supabase/auth-helpers'
 import { VALID_PATHWAY_CODES } from '@/lib/pathways'
+import {
+  isSpeechRoleName,
+  syncAssignmentToSpeech,
+  unlinkSpeechFromAssignment,
+} from '@/lib/speech-sync'
 
 export type ActionResult = {
   ok?: boolean
@@ -21,15 +26,12 @@ function isValidIsoDate(value: string): boolean {
   )
 }
 
-function isSpeechRole(roleName: string): boolean {
-  return roleName.startsWith('Speech') || roleName.startsWith('Speaker')
-}
-
 function revalidateMeetingPaths(meetingId: string) {
   revalidatePath(`/admin/meetings/${meetingId}`)
   revalidatePath(`/admin/meetings/${meetingId}/summary`)
   revalidatePath('/member/dashboard')
   revalidatePath('/member/speeches')
+  revalidatePath('/member/profile')
 }
 
 export async function updateMeetingDetails(formData: FormData): Promise<ActionResult> {
@@ -98,6 +100,13 @@ export async function updateMeetingDetails(formData: FormData): Promise<ActionRe
     return { error: 'Failed to update meeting details.' }
   }
 
+  // Keep linked speech dates synced when a meeting moves
+  await supabase
+    .from('speeches')
+    .update({ speech_date: meetingDate, updated_at: new Date().toISOString() })
+    .eq('meeting_id', meetingId)
+    .not('meeting_assignment_id', 'is', null)
+
   revalidatePath('/admin/meetings')
   revalidateMeetingPaths(meetingId)
   revalidatePath('/meetings')
@@ -161,7 +170,7 @@ export async function updateAssignment(formData: FormData): Promise<ActionResult
     return { error: `A role named "${roleName}" already exists in this meeting.` }
   }
 
-  const keepSpeechDetails = memberId !== null && isSpeechRole(roleName)
+  const keepSpeechDetails = memberId !== null && isSpeechRoleName(roleName)
   const updates = {
     role_name: roleName,
     member_id: memberId,
@@ -182,6 +191,20 @@ export async function updateAssignment(formData: FormData): Promise<ActionResult
     }
     console.error('Update assignment error:', error)
     return { error: 'Failed to update role.' }
+  }
+
+  if (keepSpeechDetails) {
+    await syncAssignmentToSpeech(supabase, {
+      assignmentId,
+      meetingId,
+      roleName,
+      memberId,
+      speechTitle: updates.speech_title,
+      speechLevel: updates.speech_level,
+      speechLength: updates.speech_length,
+    })
+  } else {
+    await unlinkSpeechFromAssignment(supabase, assignmentId)
   }
 
   revalidateMeetingPaths(meetingId)
@@ -206,7 +229,7 @@ export async function quickAssignMember(
 
   const { data: existing, error: fetchError } = await supabase
     .from('meeting_assignments')
-    .select('member_id')
+    .select('member_id, role_name')
     .eq('id', cleanAssignmentId)
     .eq('meeting_id', cleanMeetingId)
     .single()
@@ -233,6 +256,22 @@ export async function quickAssignMember(
   if (error) {
     console.error('Quick assign error:', error)
     return { error: 'Failed to update assigned member.' }
+  }
+
+  if (isSpeechRoleName(existing.role_name)) {
+    if (normalizedMemberId) {
+      await syncAssignmentToSpeech(supabase, {
+        assignmentId: cleanAssignmentId,
+        meetingId: cleanMeetingId,
+        roleName: existing.role_name,
+        memberId: normalizedMemberId,
+        speechTitle: null,
+        speechLevel: null,
+        speechLength: null,
+      })
+    } else {
+      await unlinkSpeechFromAssignment(supabase, cleanAssignmentId)
+    }
   }
 
   revalidateMeetingPaths(cleanMeetingId)
@@ -273,9 +312,11 @@ export async function addCustomRole(formData: FormData): Promise<ActionResult> {
     return { error: `A role named "${roleName}" already exists in this meeting.` }
   }
 
-  const { error } = await supabase
+  const { data: inserted, error } = await supabase
     .from('meeting_assignments')
     .insert({ meeting_id: meetingId, role_name: roleName, member_id: memberId })
+    .select('id')
+    .single()
 
   if (error) {
     if ((error as { code?: string }).code === '23505') {
@@ -285,6 +326,18 @@ export async function addCustomRole(formData: FormData): Promise<ActionResult> {
     return { error: 'Failed to add role.' }
   }
 
+  if (memberId && inserted?.id && isSpeechRoleName(roleName)) {
+    await syncAssignmentToSpeech(supabase, {
+      assignmentId: inserted.id,
+      meetingId,
+      roleName,
+      memberId,
+      speechTitle: null,
+      speechLevel: null,
+      speechLength: null,
+    })
+  }
+
   revalidateMeetingPaths(meetingId)
   return { ok: true }
 }
@@ -292,6 +345,7 @@ export async function addCustomRole(formData: FormData): Promise<ActionResult> {
 export async function deleteRole(assignmentId: string, meetingId: string) {
   await checkAdmin()
   const supabase = await createClient()
+  await unlinkSpeechFromAssignment(supabase, assignmentId)
   await supabase
     .from('meeting_assignments')
     .delete()
