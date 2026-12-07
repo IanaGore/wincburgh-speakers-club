@@ -130,53 +130,6 @@ export async function inviteMember(formData: FormData) {
   redirect(`/admin/members?invited=${encodeURIComponent(firstName)}`)
 }
 
-async function createSignupAndInvite(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  firstName: string,
-  lastName: string | null,
-  email: string,
-) {
-  const { data: existing } = await supabase
-    .from('profiles')
-    .select('id')
-    .eq('contact_email', email)
-    .maybeSingle()
-
-  if (existing) return { status: 'skipped' as const, reason: 'existing member' }
-
-  const { data: signup, error: insertError } = await supabase
-    .from('signups')
-    .insert({
-      first_name: firstName.slice(0, 100),
-      last_name: lastName ? lastName.slice(0, 100) : null,
-      email: email.slice(0, 254),
-      source: 'admin_invite',
-      status: 'pending',
-    })
-    .select('id')
-    .single()
-
-  if (insertError || !signup) {
-    throw new Error('Failed to save signup')
-  }
-
-  const token = randomUUID()
-  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? ''
-  const joinUrl = `${siteUrl}/join?token=${token}`
-
-  const { error: updateError } = await supabase.from('signups').update({
-    conversion_token: token,
-    conversion_token_expires_at: expiresAt.toISOString(),
-    invite_sent_at: new Date().toISOString(),
-    invite_count: 1,
-  }).eq('id', signup.id)
-
-  if (updateError) throw new Error(updateError.message)
-
-  await sendInviteEmail(email, firstName, joinUrl, expiresAt)
-  return { status: 'sent' as const, signup_id: signup.id }
-}
 export async function previewBulkInvites(formData: FormData) {
   await checkAdmin()
   const supabase = await createClient()

@@ -81,12 +81,17 @@ function MemberRow({ profile }: { profile: any }) {
   )
 }
 
+function getNowMs(): number {
+  return Date.now()
+}
+
 export default async function AdminMembersPage({
   searchParams,
 }: {
   searchParams: Promise<{ invited?: string; invite_error?: string }>
 }) {
   const { invited, invite_error: inviteError } = await searchParams
+  const nowMs = getNowMs()
   const supabase = await createClient()
 
   const [{ data: profiles }, { data: pendingInvites }] = await Promise.all([
@@ -162,7 +167,7 @@ export default async function AdminMembersPage({
         <div className="wsc-card" style={{ overflow: 'hidden' }}>
           {pendingInvites?.length ? pendingInvites.map(invite => {
             const expiresAt = invite.conversion_token_expires_at ? new Date(invite.conversion_token_expires_at as string).getTime() : null
-            const expired = expiresAt ? expiresAt < Date.now() : false
+            const expired = expiresAt ? expiresAt < nowMs : false
             const name = [invite.first_name, invite.last_name].filter(Boolean).join(' ') || 'Unnamed invite'
             return (
               <div key={invite.id as string} style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid var(--rule-soft)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
