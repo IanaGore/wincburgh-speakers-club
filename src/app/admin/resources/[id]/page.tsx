@@ -26,8 +26,7 @@ export default async function AdminRoleResourcesPage({ params }: { params: Promi
     body: r.body,
     is_published: r.is_published,
     files: (r.role_resource_files ?? [])
-      .slice()
-      .sort((a, b) => a.sort_order - b.sort_order)
+      .toSorted((a, b) => a.sort_order - b.sort_order)
       .map((f) => ({ id: f.id, file_name: f.file_name, storage_path: f.storage_path, size: f.size })),
   }))
 

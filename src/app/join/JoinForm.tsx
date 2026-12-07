@@ -23,8 +23,8 @@ export default function JoinForm({ token, firstName, lastName, email }: {
         <p>{email}</p>
         <input type="hidden" name="email" value={email} />
       </div>
-      <Input id="password" name="password" label="Choose a password" type="password" required minLength={8} placeholder="At least 8 characters" />
-      {state?.error && <p className="input-field__error">{state.error}</p>}
+      <Input id="password" name="password" label="Choose a password" type="password" autoComplete="new-password" required minLength={8} placeholder="At least 8 characters" />
+      {state?.error && <p role="alert" className="input-field__error">{state.error}</p>}
       <Button type="submit" disabled={pending}>
         {pending ? 'Setting up your account…' : 'Create my account'}
       </Button>

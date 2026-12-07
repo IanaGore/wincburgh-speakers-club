@@ -173,7 +173,14 @@ export default function ComposeForm({
                     {r.recipient_type}
                   </span>
                 </span>
-                <button type="button" onClick={() => removeRecipient(r.email)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--ink-4)', fontSize: 16, lineHeight: 1, padding: '0 4px' }}>×</button>
+                <button
+                  type="button"
+                  aria-label={`Remove ${r.name}`}
+                  onClick={() => removeRecipient(r.email)}
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--ink-4)', fontSize: 16, lineHeight: 1, padding: '0 4px' }}
+                >
+                  <span aria-hidden="true">×</span>
+                </button>
               </div>
             ))}
           </div>
@@ -182,11 +189,36 @@ export default function ComposeForm({
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
           <div style={{ flex: 1 }}>
             <label className="wsc-label" htmlFor="ext-name" style={{ fontSize: 12 }}>Name</label>
-            <input id="ext-name" className="wsc-input" value={extName} onChange={e => setExtName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addExternal() } }} placeholder="External person" />
+            <input
+              id="ext-name"
+              className="wsc-input"
+              value={extName}
+              onChange={e => setExtName(e.target.value)}
+              onKeyDown={e => {
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) {
+                  e.preventDefault()
+                  addExternal()
+                }
+              }}
+              placeholder="External person"
+            />
           </div>
           <div style={{ flex: 2 }}>
             <label className="wsc-label" htmlFor="ext-email" style={{ fontSize: 12 }}>Email</label>
-            <input id="ext-email" className="wsc-input" type="email" value={extEmail} onChange={e => setExtEmail(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addExternal() } }} placeholder="email@example.com" />
+            <input
+              id="ext-email"
+              className="wsc-input"
+              type="email"
+              value={extEmail}
+              onChange={e => setExtEmail(e.target.value)}
+              onKeyDown={e => {
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) {
+                  e.preventDefault()
+                  addExternal()
+                }
+              }}
+              placeholder="email@example.com"
+            />
           </div>
           <button type="button" className="wsc-btn wsc-btn-sm" onClick={addExternal} style={{ marginBottom: 1 }}>Add</button>
         </div>

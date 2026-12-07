@@ -11,17 +11,18 @@ export default async function MeetingsPage() {
   const supabase = await createClient()
 
   const today = new Date().toISOString().split('T')[0]
-  const { data: meetings } = await supabase
-    .from('meetings')
-    .select('id, meeting_date, theme')
-    .gte('meeting_date', today)
-    .order('meeting_date', { ascending: true })
-
-  const { data: settings } = await supabase
-    .from('site_settings')
-    .select('venue_name, meeting_time')
-    .eq('id', 1)
-    .single()
+  const [{ data: meetings }, { data: settings }] = await Promise.all([
+    supabase
+      .from('meetings')
+      .select('id, meeting_date, theme')
+      .gte('meeting_date', today)
+      .order('meeting_date', { ascending: true }),
+    supabase
+      .from('site_settings')
+      .select('venue_name, meeting_time')
+      .eq('id', 1)
+      .single(),
+  ])
 
   const venueName  = settings?.venue_name  ?? 'Winchburgh Community Centre'
   const meetingTime = settings?.meeting_time ?? '7:00pm'
@@ -29,9 +30,9 @@ export default async function MeetingsPage() {
   return (
     <div className="meetings-page">
       <NavbarServer />
-      <main>
+      <main id="main-content">
         <section className="meetings-hero">
-          <PhotoSlot mediaKey="meetings_hero" width="100%" height="100%" label="meetings hero" style={{ position: 'absolute', inset: 0 }} />
+          <PhotoSlot mediaKey="meetings_hero" width="100%" height="100%" label="meetings hero" priority style={{ position: 'absolute', inset: 0 }} />
           <div className="meetings-hero__overlay">
             <h1 className="meetings-hero__title">Upcoming Meetings</h1>
           </div>

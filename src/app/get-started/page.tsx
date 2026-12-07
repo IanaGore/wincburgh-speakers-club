@@ -36,7 +36,7 @@ export default async function GetStartedPage({
   return (
     <>
       <NavbarServer />
-      <main className="get-started-page">
+      <main id="main-content" className="get-started-page">
         <GetStartedClient
           initialIntent={validIntent}
           meetings={meetings ?? []}

@@ -11,7 +11,7 @@ export default async function MemberResourcesPage() {
     .order('sort_order')
 
   return (
-    <main className="resources-main">
+    <main id="main-content" className="resources-main">
       <h1>Role resources</h1>
       <p className="resources-intro">
         Taking on a meeting role? Pick it below for guidance and templates to help you prepare.

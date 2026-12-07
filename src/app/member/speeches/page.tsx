@@ -274,7 +274,7 @@ export default async function SpeechesPage({
   const memberName = profileRes.data?.full_name || 'Member'
 
   return (
-    <main className="speeches-page">
+    <main id="main-content" className="speeches-page">
       <header className="speeches-header no-print">
         <EyebrowLabel>Member</EyebrowLabel>
         <h1>Speech Tracker</h1>

@@ -225,7 +225,7 @@ export default async function MemberDashboard() {
   const firstName = profile?.full_name?.split(' ')[0] ?? 'there'
 
   return (
-    <div className="dashboard-page">
+    <main id="main-content" className="dashboard-page">
       {/* Greeting */}
       <DashboardGreeting firstName={firstName} />
 
@@ -374,6 +374,6 @@ export default async function MemberDashboard() {
           </div>
         </aside>
       </div>
-    </div>
+    </main>
   )
 }

@@ -77,7 +77,7 @@ export default async function ManageMeetingPage({
   }
 
   const rawAssignments = (meeting.meeting_assignments ?? []) as AssignmentRecord[]
-  const sortedAssignments = [...rawAssignments].sort(
+  const sortedAssignments = rawAssignments.toSorted(
     (a, b) =>
       (a.created_at ?? '').localeCompare(b.created_at ?? '') ||
       a.id.localeCompare(b.id),

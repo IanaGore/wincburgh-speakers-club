@@ -7,19 +7,23 @@ export default async function ResetPasswordPage({ searchParams }: { searchParams
   return (
     <div style={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
       <NavbarServer />
-      <main style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <div style={{ background: "rgba(15, 23, 42, 0.6)", padding: "3rem", borderRadius: "16px", border: "1px solid var(--card-border)", width: "100%", maxWidth: "400px", backdropFilter: "blur(10px)" }}>
+      <main id="main-content" style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", padding: "2rem 1rem" }}>
+        <div className="wsc-card" style={{ padding: "2.5rem", width: "100%", maxWidth: "420px", boxShadow: "var(--shadow-md)" }}>
           <h1 style={{ textAlign: "center", fontSize: "2rem", marginBottom: "0.5rem" }}>New Password</h1>
-          <p style={{ textAlign: "center", color: "#94a3b8", marginBottom: "2rem" }}>Enter your new secure password</p>
+          <p style={{ textAlign: "center", color: "var(--ink-3)", marginBottom: "1.75rem", fontSize: "0.95rem" }}>Enter your new secure password</p>
 
-          {resolvedParams.message && <p style={{ color: "#ef4444", marginBottom: "1rem", textAlign: "center", fontSize: "0.9rem" }}>{resolvedParams.message}</p>}
+          {resolvedParams.message && (
+            <p role="alert" style={{ color: "oklch(0.45 0.18 25)", background: "oklch(0.95 0.04 25)", padding: "0.75rem 1rem", borderRadius: "var(--r-md)", marginBottom: "1rem", textAlign: "center", fontSize: "0.9rem" }}>
+              {resolvedParams.message}
+            </p>
+          )}
 
           <form action={resetPassword} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-            <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
-              <label htmlFor="password" style={{ color: "#94a3b8", fontSize: "0.9rem" }}>New Password</label>
-              <input id="password" name="password" type="password" required style={{ padding: "0.8rem", borderRadius: "8px", background: "rgba(0,0,0,0.3)", border: "1px solid var(--card-border)", color: "white" }} />
+            <div>
+              <label htmlFor="password" className="wsc-label">New Password</label>
+              <input id="password" name="password" type="password" autoComplete="new-password" minLength={8} required className="wsc-input" placeholder="At least 8 characters" />
             </div>
-            <button type="submit" className="btn-primary" style={{ marginTop: "1rem" }}>Save New Password</button>
+            <button type="submit" className="wsc-btn wsc-btn-primary" style={{ marginTop: "0.5rem", width: "100%" }}>Save New Password</button>
           </form>
         </div>
       </main>

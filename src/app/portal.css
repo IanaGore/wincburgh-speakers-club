@@ -6,11 +6,17 @@
 
 /* Override body background for portal routes via wrapper */
 .portal-root {
+  color-scheme: dark;
   background: #0f172a;
   color: #f8fafc;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+}
+
+.portal-root .wsc-card,
+.portal-root .portal-nav {
+  color-scheme: light;
 }
 
 /* Legacy colour tokens used by portal pages */
@@ -62,6 +68,15 @@
 }
 .portal-root .btn-secondary:hover {
   background: rgba(255, 255, 255, 0.05);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-root .btn-primary,
+  .portal-root .btn-primary:hover,
+  .portal-root .btn-secondary {
+    transform: none;
+    transition: none;
+  }
 }
 
 /* Nav has a light background — override dark-theme btn-secondary tokens */

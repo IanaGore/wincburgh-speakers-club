@@ -18,7 +18,7 @@ export default async function OnboardingPage() {
       <div className="join-topbar">
         <Wordmark />
       </div>
-      <main className="join-main">
+      <main id="main-content" className="join-main">
         <EyebrowLabel tone="clay">One last step</EyebrowLabel>
         <h1>Tell us your name.</h1>
         <p className="join-main__intro">
