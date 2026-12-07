@@ -193,12 +193,11 @@ export default function SpeechCard({
 
             <div className="speech-edit-form__field">
               <label htmlFor={`edit-date-${speech.id}`} className="wsc-label">
-                Speech Date *
+                Speech Date
               </label>
               <input
                 id={`edit-date-${speech.id}`}
                 type="date"
-                required
                 className="wsc-input"
                 value={speechDate}
                 onChange={e => setSpeechDate(e.target.value)}
@@ -308,7 +307,7 @@ export default function SpeechCard({
               >
                 <option value="planned">Planned</option>
                 <option value="delivered">Delivered</option>
-                {speech.evaluation_outcome === 'passed' && (
+                {(speech.evaluation_outcome === 'passed' || speech.status === 'passed') && (
                   <option value="passed">Passed</option>
                 )}
                 {speech.evaluation_outcome === 'retry' && (

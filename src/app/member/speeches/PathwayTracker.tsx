@@ -29,8 +29,8 @@ function PathwayItemRow({ item }: { item: PathwaySummaryItem }) {
   const hasManualCompletion = Boolean(item.manualEntry?.completed)
 
   function openForm() {
-    setTitle(item.manualEntry?.speech_title ?? '')
-    setCompletedAt(item.manualEntry?.completed_at ?? '')
+    setTitle(item.manualEntry?.speech_title ?? item.primaryTitle ?? '')
+    setCompletedAt(item.manualEntry?.completed_at ?? item.completedAt ?? '')
     setError(null)
     setShowForm(s => !s)
   }
@@ -224,6 +224,10 @@ export default function PathwayTracker({ summary }: PathwayTrackerProps) {
   return (
     <section className="speeches-section no-print">
       <h2>ASC Pathway Progress</h2>
+      <p className="speeches-section__hint">
+        Track completed F1–F5 and A1–A5 levels. Adding a title or date to a pre-portal level also
+        adds it to My Speeches above.
+      </p>
       <div className="wsc-card pathway-tracker">
         <PathwaySection title="Foundation Certificate (F1–F5)" items={foundation} />
         <PathwaySection title="Certificate of Achievement (A1–A5)" items={advanced} />

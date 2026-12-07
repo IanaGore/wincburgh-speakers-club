@@ -5,6 +5,8 @@ import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import {
   GENERAL_PATHWAY_CODE,
+  PATHWAY_DETAILS,
+  isAdvancedCode,
   isFoundationCode,
   normalizePathwayCode,
   type PathwayCode,
@@ -28,13 +30,6 @@ function isValidIsoDate(value: string): boolean {
 
 function getTodayIsoDate(): string {
   return new Date().toISOString().slice(0, 10)
-}
-
-function isDeliveredDate(
-  isoDate: string | null | undefined,
-  todayIso = getTodayIsoDate(),
-): boolean {
-  return Boolean(isoDate && isoDate <= todayIso)
 }
 
 function parsePathwayInput(raw: string): string | null {
@@ -61,7 +56,7 @@ function revalidateSpeechPaths(memberId?: string, meetingId?: string | null) {
   }
 }
 
-async function syncFoundationProgressOnDelivery(
+async function syncPathwayProgressFromSpeech(
   supabase: Awaited<ReturnType<typeof createClient>>,
   params: {
     userId: string
@@ -73,9 +68,8 @@ async function syncFoundationProgressOnDelivery(
   },
 ) {
   const { userId, pathwayCode, speechTitle, speechDate, status, previousTitle } = params
-  if (!pathwayCode || !isFoundationCode(pathwayCode)) return
-  if (status !== 'delivered' && status !== 'passed') return
-  if (!isDeliveredDate(speechDate)) return
+  if (!pathwayCode) return
+  if (speechDate && speechDate > getTodayIsoDate()) return
 
   const { data: existing } = await supabase
     .from('speech_pathway_progress')
@@ -84,21 +78,43 @@ async function syncFoundationProgressOnDelivery(
     .eq('pathway_code', pathwayCode)
     .maybeSingle()
 
-  if (!existing || !existing.completed) {
-    await supabase.from('speech_pathway_progress').upsert(
-      {
-        member_id: userId,
-        pathway_code: pathwayCode,
-        completed: true,
-        completed_at: speechDate,
-        speech_title: speechTitle,
-      },
-      { onConflict: 'member_id,pathway_code' },
-    )
+  const normalizedPrev = previousTitle?.trim() || null
+  const existingTitle = existing?.speech_title?.trim() || null
+  const shouldSyncTitle = Boolean(
+    !existingTitle || (normalizedPrev && existingTitle === normalizedPrev),
+  )
+
+  if (isFoundationCode(pathwayCode)) {
+    if (status !== 'delivered' && status !== 'passed') return
+
+    if (!existing || !existing.completed) {
+      await supabase.from('speech_pathway_progress').upsert(
+        {
+          member_id: userId,
+          pathway_code: pathwayCode,
+          completed: true,
+          completed_at: speechDate,
+          speech_title: speechTitle,
+        },
+        { onConflict: 'member_id,pathway_code' },
+      )
+      return
+    }
+
+    if (shouldSyncTitle) {
+      await supabase
+        .from('speech_pathway_progress')
+        .update({
+          speech_title: speechTitle,
+          completed_at: speechDate,
+        })
+        .eq('member_id', userId)
+        .eq('pathway_code', pathwayCode)
+    }
     return
   }
 
-  if (previousTitle && existing.speech_title === previousTitle) {
+  if (isAdvancedCode(pathwayCode) && existing?.completed && shouldSyncTitle) {
     await supabase
       .from('speech_pathway_progress')
       .update({
@@ -182,7 +198,7 @@ export async function logSpeech(formData: FormData) {
     )
   }
 
-  await syncFoundationProgressOnDelivery(supabase, {
+  await syncPathwayProgressFromSpeech(supabase, {
     userId: user.id,
     pathwayCode: normalizePathwayCode(pathway),
     speechTitle: title,
@@ -202,7 +218,7 @@ export async function updateSpeech(formData: FormData): Promise<SpeechActionResu
 
   const speechId = String(formData.get('speech_id') ?? '').trim()
   const title = String(formData.get('title') ?? '').trim()
-  const speechDate = String(formData.get('speech_date') ?? '').trim()
+  const speechDate = String(formData.get('speech_date') ?? '').trim() || null
   const rawMeetingId = String(formData.get('meeting_id') ?? '').trim() || null
   const pathway = parsePathwayInput(String(formData.get('pathway') ?? ''))
   const project = String(formData.get('project') ?? '').trim() || null
@@ -215,7 +231,7 @@ export async function updateSpeech(formData: FormData): Promise<SpeechActionResu
   if (!speechId) return { error: 'Missing speech identifier.' }
   if (!title) return { error: 'Speech title cannot be empty.' }
   if (title.length > 200) return { error: 'Speech title must be 200 characters or fewer.' }
-  if (!isValidIsoDate(speechDate)) return { error: 'Please enter a valid speech date.' }
+  if (speechDate && !isValidIsoDate(speechDate)) return { error: 'Please enter a valid speech date.' }
   if (project && project.length > 200) return { error: 'Project notes must be 200 characters or fewer.' }
   if (targetLength && targetLength.length > 50) return { error: 'Target length must be 50 characters or fewer.' }
   if (actualLength && actualLength.length > 50) return { error: 'Actual time must be 50 characters or fewer.' }
@@ -241,9 +257,11 @@ export async function updateSpeech(formData: FormData): Promise<SpeechActionResu
   }
 
   const todayIso = getTodayIsoDate()
-  let nextStatus = speechDate > todayIso ? 'planned' : 'delivered'
+  let nextStatus = speechDate && speechDate > todayIso ? 'planned' : 'delivered'
   if (existing.evaluation_outcome === 'passed' || existing.evaluation_outcome === 'retry') {
     nextStatus = existing.evaluation_outcome
+  } else if (existing.status === 'passed' && (!speechDate || speechDate <= todayIso)) {
+    nextStatus = 'passed'
   } else if (requestedStatus === 'planned' || requestedStatus === 'delivered') {
     nextStatus = requestedStatus
   }
@@ -288,7 +306,7 @@ export async function updateSpeech(formData: FormData): Promise<SpeechActionResu
       .eq('member_id', user.id)
   }
 
-  await syncFoundationProgressOnDelivery(supabase, {
+  await syncPathwayProgressFromSpeech(supabase, {
     userId: user.id,
     pathwayCode: normalizePathwayCode(pathway),
     speechTitle: title,
@@ -542,6 +560,15 @@ export async function updatePathwayProgress(formData: FormData): Promise<SpeechA
     return { error: 'Please enter a valid completion date.' }
   }
 
+  const { data: existingProgress } = await supabase
+    .from('speech_pathway_progress')
+    .select('speech_title')
+    .eq('member_id', user.id)
+    .eq('pathway_code', pathwayCode)
+    .maybeSingle()
+
+  const previousTitle = existingProgress?.speech_title?.trim() || null
+
   const { error } = await supabase.from('speech_pathway_progress').upsert(
     {
       member_id: user.id,
@@ -556,6 +583,54 @@ export async function updatePathwayProgress(formData: FormData): Promise<SpeechA
   if (error) {
     console.error('Update pathway progress error:', error)
     return { error: 'Failed to update pathway progress.' }
+  }
+
+  if (speechTitle || completedAt) {
+    const { data: matchingSpeeches } = await supabase
+      .from('speeches')
+      .select('id, title, speech_date, meeting_assignment_id')
+      .eq('member_id', user.id)
+      .ilike('pathway', pathwayCode)
+      .order('speech_date', { ascending: false, nullsFirst: false })
+      .order('created_at', { ascending: false })
+
+    const candidates = matchingSpeeches ?? []
+    const target =
+      (previousTitle
+        ? candidates.find(row => row.title.trim() === previousTitle)
+        : undefined) ??
+      candidates.find(row => !row.meeting_assignment_id) ??
+      candidates[0]
+
+    if (target) {
+      await supabase
+        .from('speeches')
+        .update({
+          title: speechTitle || target.title,
+          speech_date: target.meeting_assignment_id
+            ? (completedAt ?? target.speech_date)
+            : completedAt,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', target.id)
+        .eq('member_id', user.id)
+
+      if (target.meeting_assignment_id && speechTitle) {
+        await supabase
+          .from('meeting_assignments')
+          .update({ speech_title: speechTitle })
+          .eq('id', target.meeting_assignment_id)
+          .eq('member_id', user.id)
+      }
+    } else {
+      await supabase.from('speeches').insert({
+        member_id: user.id,
+        title: speechTitle || `${pathwayCode} — ${PATHWAY_DETAILS[pathwayCode].name}`,
+        pathway: pathwayCode,
+        speech_date: completedAt,
+        status: isAdvancedCode(pathwayCode) ? 'passed' : 'delivered',
+      })
+    }
   }
 
   revalidateSpeechPaths(user.id)

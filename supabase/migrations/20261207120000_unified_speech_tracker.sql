@@ -90,6 +90,36 @@ where ma.member_id is not null
   and (ma.role_name like 'Speech%' or ma.role_name like 'Speaker%')
 on conflict (meeting_assignment_id) where meeting_assignment_id is not null do nothing;
 
+-- ── 2b. Backfill titled/dated pre-portal milestones from speech_pathway_progress
+insert into public.speeches (
+  member_id,
+  title,
+  pathway,
+  speech_date,
+  status
+)
+select
+  p.member_id,
+  coalesce(nullif(trim(p.speech_title), ''), upper(trim(p.pathway_code)) || ' Speech') as title,
+  upper(trim(p.pathway_code)) as pathway,
+  p.completed_at as speech_date,
+  case
+    when upper(trim(p.pathway_code)) like 'A%' then 'passed'
+    else 'delivered'
+  end as status
+from public.speech_pathway_progress p
+where p.completed = true
+  and (
+    nullif(trim(p.speech_title), '') is not null
+    or p.completed_at is not null
+  )
+  and not exists (
+    select 1
+    from public.speeches s
+    where s.member_id = p.member_id
+      and upper(trim(coalesce(s.pathway, ''))) = upper(trim(p.pathway_code))
+  );
+
 -- ── 3. Speaker-only private prep & reflection notes ───────────────────────────
 create table if not exists public.speech_private_notes (
   speech_id        uuid primary key references public.speeches(id) on delete cascade,
