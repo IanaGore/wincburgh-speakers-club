@@ -1,0 +1,55 @@
+dialog.wsc-dialog {
+  border: 1px solid var(--rule);
+  border-radius: var(--r-lg);
+  background: var(--paper);
+  color: var(--ink);
+  color-scheme: light;
+  padding: 24px;
+  max-width: min(440px, calc(100vw - 32px));
+  width: 100%;
+  box-shadow: var(--shadow-lg);
+  margin: auto;
+}
+
+dialog.wsc-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.wsc-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: oklch(0.14 0.03 250 / 0.58);
+  backdrop-filter: blur(3px);
+}
+
+.wsc-dialog__title {
+  font-family: var(--serif);
+  font-size: 22px;
+  line-height: 1.2;
+  color: var(--ink);
+  margin: 0 0 10px;
+}
+
+.wsc-dialog__message {
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--ink-2);
+  margin: 0 0 22px;
+}
+
+.wsc-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.wsc-dialog__confirm--danger {
+  background: oklch(0.50 0.19 25);
+  color: white;
+  border-color: transparent;
+}
+
+.wsc-dialog__confirm--danger:hover {
+  background: oklch(0.43 0.19 25);
+}

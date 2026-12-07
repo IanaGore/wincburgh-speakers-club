@@ -23,7 +23,13 @@
 }
 
 .signup-step {
-  animation: wscFade 0.32s ease;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: wscFade 0.32s ease;
+  }
+}
+
+.signup-step h2:focus:not(:focus-visible) {
+  outline: none;
 }
 
 .signup-step h2 {
@@ -48,7 +54,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 40px;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 40px;
   gap: 0;
 }
 .signup-steps__item { display: flex; align-items: center; }
