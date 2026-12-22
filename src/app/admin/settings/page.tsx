@@ -123,6 +123,65 @@ export default async function AdminSettingsPage() {
             <input type="text" id="how_it_works_heading_em" name="how_it_works_heading_em" defaultValue={settings?.how_it_works_heading_em ?? ''} className="wsc-input" />
           </div>
 
+          <h2 style={{ fontFamily: 'var(--serif)', fontWeight: 500, fontSize: 20, margin: '0.5rem 0 0', color: 'var(--ink)' }}>Random Role Picker</h2>
+          <p style={{ color: 'var(--ink-3)', fontSize: 14, margin: '-0.75rem 0 0' }}>
+            Default rules for filling empty non-speech roles on meeting agendas.
+          </p>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+            <label htmlFor="role_picker_volunteer_immunity_sessions" className="wsc-label">
+              Volunteer immunity (sessions)
+            </label>
+            <input
+              type="number"
+              id="role_picker_volunteer_immunity_sessions"
+              name="role_picker_volunteer_immunity_sessions"
+              min={0}
+              max={10}
+              defaultValue={settings?.role_picker_volunteer_immunity_sessions ?? 2}
+              className="wsc-input"
+            />
+            <span style={{ color: 'var(--ink-3)', fontSize: 13 }}>
+              How many upcoming sessions a member is protected from the random draw after self-volunteering (0–10).
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+            <label htmlFor="role_picker_random_cooldown_sessions" className="wsc-label">
+              Random pick cooldown (sessions)
+            </label>
+            <input
+              type="number"
+              id="role_picker_random_cooldown_sessions"
+              name="role_picker_random_cooldown_sessions"
+              min={0}
+              max={5}
+              defaultValue={settings?.role_picker_random_cooldown_sessions ?? 1}
+              className="wsc-input"
+            />
+            <span style={{ color: 'var(--ink-3)', fontSize: 13 }}>
+              Short rest period after a random or admin-assigned role so nobody is picked back-to-back (0–5).
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+            <label htmlFor="role_picker_newcomer_min_speeches" className="wsc-label">
+              Newcomer protection threshold (delivered speeches)
+            </label>
+            <input
+              type="number"
+              id="role_picker_newcomer_min_speeches"
+              name="role_picker_newcomer_min_speeches"
+              min={0}
+              max={10}
+              defaultValue={settings?.role_picker_newcomer_min_speeches ?? 2}
+              className="wsc-input"
+            />
+            <span style={{ color: 'var(--ink-3)', fontSize: 13 }}>
+              Members with fewer than this many delivered speeches are kept off Chairperson, Evaluator, and General Evaluator roles unless no experienced members remain (0–10).
+            </span>
+          </div>
+
           <div>
             <button type="submit" className="wsc-btn wsc-btn-primary">Save Changes</button>
           </div>

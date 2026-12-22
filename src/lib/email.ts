@@ -255,3 +255,68 @@ export async function sendSpeechFeedbackNotification({
     `,
   })
 }
+
+export async function sendRoleAssignedNotification({
+  to,
+  memberName,
+  roleName,
+  meetingDate,
+  resourceSlug,
+}: {
+  to: string
+  memberName: string
+  roleName: string
+  meetingDate: string
+  resourceSlug: string | null
+}): Promise<void> {
+  const apiKey = process.env.RESEND_API_KEY
+  if (!apiKey || apiKey === 're_placeholder_for_build') return
+  const lowerTo = to.trim().toLowerCase()
+  if (
+    !lowerTo ||
+    lowerTo.endsWith('.test') ||
+    lowerTo.endsWith('.invalid') ||
+    lowerTo.endsWith('@example.com')
+  ) {
+    return
+  }
+
+  const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://winchburghspeakersclub.uk').replace(
+    /\/$/,
+    '',
+  )
+  const firstName = memberName.trim().split(/\s+/)[0] || 'there'
+  const formattedDate = new Date(meetingDate).toLocaleDateString('en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
+  const dashboardLink = `${baseUrl}/member/dashboard`
+  const guideLink = resourceSlug
+    ? `${baseUrl}/member/resources/${encodeURIComponent(resourceSlug)}`
+    : null
+
+  await resend.emails.send({
+    from: FROM,
+    to: lowerTo,
+    subject: `Your role for ${formattedDate}: ${roleName}`,
+    html: `
+      <p>Hi ${esc(firstName)},</p>
+      <p>You&rsquo;ve been drawn from the hat for <strong>${esc(roleName)}</strong> at our meeting on <strong>${esc(formattedDate)}</strong>.</p>
+      <p>Thank you for helping keep club nights running smoothly! After taking on a drawn role, you&rsquo;ll get a cooldown session before re-entering the draw.</p>
+      <p style="margin:20px 0">
+        <a href="${esc(dashboardLink)}" style="background:#2d5d7b;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;display:inline-block;margin-right:10px">View upcoming session</a>
+        ${
+          guideLink
+            ? `<a href="${esc(guideLink)}" style="background:#eef4f8;color:#1e3a5f;padding:12px 24px;border-radius:6px;text-decoration:none;display:inline-block;border:1px solid #cbd5e1">Read your role guide</a>`
+            : ''
+        }
+      </p>
+      <hr style="border:none;border-top:1px solid #e2e8f0;margin:24px 0"/>
+      <p style="color:#64748b;font-size:13px">
+        ${esc(CLUB_NAME)} · Tip: Volunteer for any role early to earn extra sessions of draw immunity!
+      </p>
+    `,
+  })
+}

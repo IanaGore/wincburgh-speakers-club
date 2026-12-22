@@ -23,6 +23,7 @@ export async function volunteerForRole(formData: FormData) {
 
   // Only admins may assign a role to another member
   let memberId = user.id
+  let isAdminAssigningOther = false
   if (targetMemberId && targetMemberId.trim() && targetMemberId !== user.id) {
     const { data: callerProfile } = await supabase
       .from('profiles')
@@ -31,6 +32,7 @@ export async function volunteerForRole(formData: FormData) {
       .single()
     if (!callerProfile?.is_admin) throw new Error('Only admins can assign roles to other members.')
     memberId = targetMemberId
+    isAdminAssigningOther = true
   }
 
   // Prevent the same member from holding multiple roles in the same meeting
@@ -53,6 +55,7 @@ export async function volunteerForRole(formData: FormData) {
       speech_title,
       speech_level,
       speech_length,
+      assignment_source: isAdminAssigningOther ? 'admin' : 'volunteer',
     })
     .eq('id', assignmentId)
     .is('member_id', null) // Prevents overwriting an already-claimed slot
@@ -63,6 +66,13 @@ export async function volunteerForRole(formData: FormData) {
     console.error(error)
     throw new Error('Failed to volunteer')
   }
+
+  // Volunteering automatically clears any prior unavailability mark for this meeting
+  await supabase
+    .from('meeting_unavailability')
+    .delete()
+    .eq('meeting_id', updated.meeting_id)
+    .eq('member_id', memberId)
 
   if (isSpeechRoleName(updated.role_name)) {
     await syncAssignmentToSpeech(supabase, {
@@ -80,6 +90,7 @@ export async function volunteerForRole(formData: FormData) {
   revalidatePath('/member/dashboard')
   revalidatePath('/member/speeches')
   revalidatePath('/member/profile')
+  revalidatePath(`/admin/meetings/${updated.meeting_id}`)
 }
 
 export async function updateSpeechDetails(formData: FormData) {
@@ -142,6 +153,7 @@ export async function dropRole(formData: FormData) {
       speech_title: null,
       speech_level: null,
       speech_length: null,
+      assignment_source: 'volunteer',
     })
     .eq('id', assignmentId)
     .eq('member_id', user.id) // Ensures they can only drop their own role
@@ -154,4 +166,75 @@ export async function dropRole(formData: FormData) {
   revalidatePath('/member/dashboard')
   revalidatePath('/member/speeches')
   revalidatePath('/member/profile')
+}
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export async function toggleMeetingUnavailability(
+  formData: FormData,
+): Promise<{ ok?: boolean; unavailable?: boolean; error?: string }> {
+  const meetingId = String(formData.get('meetingId') ?? '').trim()
+  if (!UUID_REGEX.test(meetingId)) {
+    return { error: 'Invalid meeting identifier.' }
+  }
+
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return { error: 'Please sign in to update your availability.' }
+
+  // Members with a role assigned for this meeting must drop it first
+  const { data: assignedRole } = await supabase
+    .from('meeting_assignments')
+    .select('id')
+    .eq('meeting_id', meetingId)
+    .eq('member_id', user.id)
+    .limit(1)
+
+  if (assignedRole && assignedRole.length > 0) {
+    return { error: 'Drop your assigned role first before marking yourself away.' }
+  }
+
+  const { data: existing, error: fetchError } = await supabase
+    .from('meeting_unavailability')
+    .select('meeting_id')
+    .eq('meeting_id', meetingId)
+    .eq('member_id', user.id)
+    .maybeSingle()
+
+  if (fetchError) {
+    console.error('Fetch unavailability error:', fetchError)
+    return { error: 'Could not check your availability. Please try again.' }
+  }
+
+  if (existing) {
+    const { error: deleteError } = await supabase
+      .from('meeting_unavailability')
+      .delete()
+      .eq('meeting_id', meetingId)
+      .eq('member_id', user.id)
+
+    if (deleteError) {
+      console.error('Delete unavailability error:', deleteError)
+      return { error: 'Could not clear away status. Please try again.' }
+    }
+
+    revalidatePath('/member/dashboard')
+    revalidatePath(`/admin/meetings/${meetingId}`)
+    return { ok: true, unavailable: false }
+  }
+
+  const { error: insertError } = await supabase
+    .from('meeting_unavailability')
+    .insert({ meeting_id: meetingId, member_id: user.id })
+
+  if (insertError) {
+    console.error('Insert unavailability error:', insertError)
+    return { error: 'Could not mark you as away. Please try again.' }
+  }
+
+  revalidatePath('/member/dashboard')
+  revalidatePath(`/admin/meetings/${meetingId}`)
+  return { ok: true, unavailable: true }
 }

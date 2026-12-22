@@ -25,6 +25,38 @@ export async function updateSettings(formData: FormData) {
   const cta_body = (formData.get('cta_body') as string) || null
   const free_visits_label = (formData.get('free_visits_label') as string) || null
 
+  const parseBoundedInt = (
+    name: string,
+    fallback: number,
+    min: number,
+    max: number,
+  ): number => {
+    const raw = formData.get(name)
+    if (raw === null || String(raw).trim() === '') return fallback
+    const parsed = Number.parseInt(String(raw), 10)
+    if (!Number.isFinite(parsed)) return fallback
+    return Math.min(max, Math.max(min, parsed))
+  }
+
+  const role_picker_volunteer_immunity_sessions = parseBoundedInt(
+    'role_picker_volunteer_immunity_sessions',
+    2,
+    0,
+    10,
+  )
+  const role_picker_random_cooldown_sessions = parseBoundedInt(
+    'role_picker_random_cooldown_sessions',
+    1,
+    0,
+    5,
+  )
+  const role_picker_newcomer_min_speeches = parseBoundedInt(
+    'role_picker_newcomer_min_speeches',
+    2,
+    0,
+    10,
+  )
+
   const { error } = await supabase
     .from('site_settings')
     .update({
@@ -32,6 +64,9 @@ export async function updateSettings(formData: FormData) {
       meeting_day, meeting_frequency, meeting_doors_time, meeting_time, meeting_end_time,
       how_it_works_eyebrow, how_it_works_heading, how_it_works_heading_em,
       president_quote, president_name_fallback, cta_body, free_visits_label,
+      role_picker_volunteer_immunity_sessions,
+      role_picker_random_cooldown_sessions,
+      role_picker_newcomer_min_speeches,
     })
     .eq('id', 1)
 
@@ -46,6 +81,8 @@ export async function updateSettings(formData: FormData) {
   revalidatePath('/login')
   revalidatePath('/signup')
   revalidatePath('/admin/settings')
+  revalidatePath('/admin/meetings')
+  revalidatePath('/member/dashboard')
 }
 
 export async function addStep() {

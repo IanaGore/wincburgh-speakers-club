@@ -7,11 +7,19 @@ import AssignmentRow, {
 } from './AssignmentRow'
 import MeetingDetailsCard from './MeetingDetailsCard'
 import AddRoleForm from './AddRoleForm'
+import RolePickerModal from './RolePickerModal'
 import { groupAssignments } from '@/lib/assignments'
+import {
+  DEFAULT_ROLE_PICKER_CONFIG,
+  type AssignmentSource,
+  type HistoricalMeeting,
+  type PickerMember,
+} from '@/lib/role-picker'
 import './meeting-manage.css'
 
 type AssignmentRecord = MeetingAssignmentItem & {
   created_at?: string | null
+  assignment_source?: AssignmentSource | null
 }
 
 function getOtherAssignmentsByMember(
@@ -37,7 +45,14 @@ export default async function ManageMeetingPage({
   const supabase = await createClient()
   const { id } = await params
 
-  const [{ data: meeting }, { data: linkedSpeeches }] = await Promise.all([
+  const [
+    { data: meeting },
+    { data: linkedSpeeches },
+    { data: profileRows },
+    { data: deliveredSpeechRows },
+    { data: unavailableRows },
+    { data: pickerSettings },
+  ] = await Promise.all([
     supabase
       .from('meetings')
       .select('*, meeting_assignments(*, profiles(full_name))')
@@ -48,9 +63,78 @@ export default async function ManageMeetingPage({
       .select('meeting_assignment_id, chair_intro')
       .eq('meeting_id', id)
       .not('meeting_assignment_id', 'is', null),
+    supabase
+      .from('profiles')
+      .select('id, full_name, is_active, club_roles')
+      .order('full_name'),
+    supabase
+      .from('speeches')
+      .select('member_id')
+      .neq('status', 'planned'),
+    supabase
+      .from('meeting_unavailability')
+      .select('member_id')
+      .eq('meeting_id', id),
+    supabase
+      .from('site_settings')
+      .select(
+        'role_picker_volunteer_immunity_sessions, role_picker_random_cooldown_sessions, role_picker_newcomer_min_speeches',
+      )
+      .eq('id', 1)
+      .maybeSingle(),
   ])
 
   if (!meeting) return <div>Meeting not found</div>
+
+  const { data: pastMeetingRows } = await supabase
+    .from('meetings')
+    .select('id, meeting_date, meeting_assignments(member_id, role_name, assignment_source)')
+    .lt('meeting_date', meeting.meeting_date)
+    .order('meeting_date', { ascending: false })
+    .limit(15)
+
+  const speechCountByMember = new Map<string, number>()
+  for (const row of deliveredSpeechRows ?? []) {
+    if (!row.member_id) continue
+    speechCountByMember.set(
+      row.member_id,
+      (speechCountByMember.get(row.member_id) ?? 0) + 1,
+    )
+  }
+
+  const pickerMembers: PickerMember[] = (profileRows ?? []).map((p) => ({
+    id: p.id as string,
+    full_name: (p.full_name as string | null) ?? null,
+    is_active: p.is_active as boolean | null,
+    club_roles: (p.club_roles as string[] | null) ?? null,
+    delivered_speeches_count: speechCountByMember.get(p.id as string) ?? 0,
+  }))
+
+  const pastMeetings: HistoricalMeeting[] = (pastMeetingRows ?? []).map((m) => ({
+    id: m.id as string,
+    meeting_date: m.meeting_date as string,
+    assignments: Array.isArray(m.meeting_assignments)
+      ? m.meeting_assignments.map((a) => ({
+          member_id: (a.member_id as string | null) ?? null,
+          role_name: a.role_name as string,
+          assignment_source: (a.assignment_source as AssignmentSource | null) ?? 'volunteer',
+        }))
+      : [],
+  }))
+
+  const initialUnavailableIds = (unavailableRows ?? []).map((r) => r.member_id as string)
+
+  const defaultPickerConfig = {
+    volunteerImmunitySessions:
+      pickerSettings?.role_picker_volunteer_immunity_sessions ??
+      DEFAULT_ROLE_PICKER_CONFIG.volunteerImmunitySessions,
+    randomCooldownSessions:
+      pickerSettings?.role_picker_random_cooldown_sessions ??
+      DEFAULT_ROLE_PICKER_CONFIG.randomCooldownSessions,
+    newcomerMinSpeeches:
+      pickerSettings?.role_picker_newcomer_min_speeches ??
+      DEFAULT_ROLE_PICKER_CONFIG.newcomerMinSpeeches,
+  }
 
   const introByAssignment = new Map<string, string | null>(
     (linkedSpeeches ?? []).map(s => [s.meeting_assignment_id as string, s.chair_intro]),
@@ -128,7 +212,22 @@ export default async function ManageMeetingPage({
         <div className="wsc-card meeting-manage__roles-card">
           <div className="meeting-manage__card-header">
             <h2 className="meeting-manage__card-title">Roles</h2>
-            <CopyAgendaButton meeting={meetingForCopy} />
+            <div className="rp-header-actions">
+              <RolePickerModal
+                meetingId={meeting.id}
+                meetingDate={meeting.meeting_date}
+                targetAssignments={sortedAssignments.map((a) => ({
+                  id: a.id,
+                  role_name: a.role_name,
+                  member_id: a.member_id,
+                }))}
+                members={pickerMembers}
+                pastMeetings={pastMeetings}
+                initialUnavailableIds={initialUnavailableIds}
+                defaultConfig={defaultPickerConfig}
+              />
+              <CopyAgendaButton meeting={meetingForCopy} />
+            </div>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column' }}>
