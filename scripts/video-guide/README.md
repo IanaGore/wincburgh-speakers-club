@@ -6,13 +6,28 @@ Repeatable local pipeline for generating Winchburgh Speakers Club's 6 bite-sized
 
 ## Prerequisites
 - `ffmpeg` and `ffprobe` (`brew install ffmpeg`)
-- Isolated Python virtualenv with `edge-tts`:
+- Isolated **Python 3.12** virtualenv with `kokoro-onnx`, `soundfile`, and optional `edge-tts` fallback:
   ```bash
-  python3 -m venv .venv-video-guide
-  .venv-video-guide/bin/pip install edge-tts
+  python3.12 -m venv .venv-video-guide
+  .venv-video-guide/bin/pip install kokoro-onnx soundfile edge-tts
+  ```
+- Kokoro-82M v1.0 model files saved under gitignored `exports/video-guide/models/`:
+  ```bash
+  mkdir -p exports/video-guide/models
+  curl -fsSL -o exports/video-guide/models/kokoro-v1.0.onnx \
+    "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx"
+  curl -fsSL -o exports/video-guide/models/voices-v1.0.bin \
+    "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin"
   ```
 - Playwright installed via project dependencies (`npm ci`)
 - `.env.local` configured with `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`
+
+## Voice Naturalness & Pronunciation Tuning
+- Scripts in `scripts/video-guide/scripts.json` use phrase-level `"beats"` with explicit `"pauseAfter"` durations (in seconds) so the voiceover breathes naturally between sentences instead of rushing.
+- The `"pronunciations"` dictionary rewrites terms ONLY for speech synthesis — keeping exact spelling in `.vtt` closed captions and portal transcripts:
+  - `"Winchburgh": "Winchborough"` → pronounced naturally as in *borough* (`/ˈwɪntʃbʌrə/`).
+  - `"ASC": "A S C"` / `"E.E.C.": "E E C"`.
+- Default voice is **`bf_emma`** (warm, calm British female voice in Kokoro-82M) at `speed: 0.94`, normalized to `-16 LUFS`.
 
 ## Standard Build Steps
 1. Build and start the local production server:
@@ -20,7 +35,7 @@ Repeatable local pipeline for generating Winchburgh Speakers Club's 6 bite-sized
    npm run build
    npx next start -p 3100
    ```
-2. Generate British neural voiceover (`en-GB-SoniaNeural`) and `.vtt` cues:
+2. Generate local Kokoro-82M voiceover clips and exact `.vtt` cues:
    ```bash
    .venv-video-guide/bin/python scripts/video-guide/generate_audio.py
    ```
@@ -28,6 +43,7 @@ Repeatable local pipeline for generating Winchburgh Speakers Club's 6 bite-sized
    ```bash
    node scripts/video-guide/record_chapters.mjs
    ```
+   *(Pass `--only=<slug>` to re-record a single chapter.)*
 4. Assemble branded intro/outro cards, mux H.264 MP4s, stitch `full-tour`, export to `exports/video-guide/` (gitignored), update `src/lib/video-guide-durations.json`, and upload to Supabase Storage `portal-guides`:
    ```bash
    node scripts/video-guide/assemble_and_upload.mjs
@@ -36,5 +52,5 @@ Repeatable local pipeline for generating Winchburgh Speakers Club's 6 bite-sized
 ## Swapping in a Human Voiceover Recording
 To replace the AI narration for a chapter with your own recording:
 1. Edit the script text in `scripts/video-guide/scripts.json` so transcripts & captions stay accurate.
-2. Place your audio file at `scripts/video-guide/custom-audio/<slug>.mp3` (or `.wav`), or per-scene files at `scripts/video-guide/custom-audio/<slug>/<scene-id>.mp3`.
-3. Re-run `generate_audio.py` (it detects custom audio automatically and preserves its duration), then re-run `record_chapters.mjs` and `assemble_and_upload.mjs`.
+2. Place per-scene files at `scripts/video-guide/custom-audio/<slug>/<scene-id>.mp3` (or `.wav`).
+3. Re-run `generate_audio.py` (it detects custom audio automatically and normalizes loudness), then re-run `record_chapters.mjs` and `assemble_and_upload.mjs`.

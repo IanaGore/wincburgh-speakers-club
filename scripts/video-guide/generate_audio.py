@@ -1,22 +1,32 @@
 #!/usr/bin/env python3
 """
-Generate British neural voiceover clips (en-GB-SoniaNeural via edge-tts)
-plus exact per-scene durations, WebVTT caption cues, and the transcript JSON
-imported by src/lib/video-guides.ts.
+Generate warm, natural British voiceover clips using local Kokoro-82M
+(`kokoro-onnx` on Python 3.12, voice `bf_emma`) synthesized phrase-by-phrase
+with breathing pauses, gentle fades, `-16 LUFS` loudness normalization,
+pronunciation overrides (so "Winchburgh" is spoken as in "borough" while
+captions keep the correct spelling), exact WebVTT cue timings, and the
+transcript JSON imported by src/lib/video-guides.ts.
+
+Also supports `engine: "edge"` fallback and custom human recordings under
+`scripts/video-guide/custom-audio/<slug>/<scene-id>.(mp3|wav)`.
 """
 
 import asyncio
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
 
-import edge_tts
+import numpy as np
+import soundfile as sf
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS_PATH = Path(__file__).resolve().parent / "scripts.json"
 CUSTOM_AUDIO_DIR = Path(__file__).resolve().parent / "custom-audio"
-WORK_DIR = ROOT / "exports" / "video-guide" / "work"
+EXPORTS_DIR = ROOT / "exports" / "video-guide"
+MODELS_DIR = EXPORTS_DIR / "models"
+WORK_DIR = EXPORTS_DIR / "work"
 AUDIO_DIR = WORK_DIR / "audio"
 AUDIO_MANIFEST_PATH = WORK_DIR / "audio-manifest.json"
 TRANSCRIPTS_PATH = ROOT / "src" / "lib" / "video-guide-transcripts.json"
@@ -39,22 +49,50 @@ def ffprobe_duration(path: Path) -> float:
     return float(out)
 
 
-def split_sentences(text: str) -> list[str]:
-    """Fallback sentence splitter for proportional captions when boundaries are absent."""
+def apply_pronunciations(text: str, pronunciations: dict[str, str]) -> str:
+    spoken = text
+    for term, replacement in pronunciations.items():
+        # Match whole term cleanly (handles punctuation like "E.E.C." too)
+        pattern = re.escape(term)
+        if term[0].isalnum() and term[-1].isalnum():
+            pattern = rf"\b{pattern}\b"
+        spoken = re.sub(pattern, replacement, spoken)
+    return spoken
+
+
+def trim_and_fade(
+    samples: np.ndarray,
+    sr: int,
+    thresh: float = 0.008,
+    pad_s: float = 0.06,
+    fade_s: float = 0.015,
+) -> np.ndarray:
+    arr = np.asarray(samples, dtype=np.float32)
+    idx = np.where(np.abs(arr) > thresh)[0]
+    if len(idx) == 0:
+        return arr
+    pad = int(sr * pad_s)
+    start = max(0, int(idx[0]) - pad)
+    end = min(len(arr), int(idx[-1]) + pad)
+    trimmed = arr[start:end].copy()
+    fade_n = min(int(sr * fade_s), max(0, len(trimmed) // 4))
+    if fade_n > 0:
+        trimmed[:fade_n] *= np.linspace(0.0, 1.0, fade_n, dtype=np.float32)
+        trimmed[-fade_n:] *= np.linspace(1.0, 0.0, fade_n, dtype=np.float32)
+    return trimmed
+
+
+def build_proportional_cues(text: str, duration: float) -> list[dict]:
     parts: list[str] = []
     buf = ""
     for ch in text:
         buf += ch
-        if ch in ".!?" and len(buf.strip()) > 0:
+        if ch in ".!?" and buf.strip():
             parts.append(buf.strip())
             buf = ""
     if buf.strip():
         parts.append(buf.strip())
-    return parts or [text.strip()]
-
-
-def build_proportional_cues(text: str, duration: float) -> list[dict]:
-    sentences = split_sentences(text)
+    sentences = parts or [text.strip()]
     weights = [max(len(s), 1) for s in sentences]
     total = sum(weights)
     cues: list[dict] = []
@@ -66,111 +104,210 @@ def build_proportional_cues(text: str, duration: float) -> list[dict]:
     return cues
 
 
-def chunk_words_to_cues(word_events: list[dict], max_chars: int = 78) -> list[dict]:
+def normalize_beats(scene: dict) -> list[dict]:
+    if "beats" in scene and isinstance(scene["beats"], list) and scene["beats"]:
+        return scene["beats"]
+    raw_text = str(scene.get("narration", "")).strip()
+    parts = [p.strip() for p in re.split(r"(?<=[.!?])\s+", raw_text) if p.strip()]
+    return [{"text": p, "pauseAfter": 0.6} for p in parts]
+
+
+def encode_loudnorm_mp3(wav_path: Path, mp3_path: Path) -> None:
+    subprocess.check_call(
+        [
+            "ffmpeg",
+            "-y",
+            "-loglevel",
+            "error",
+            "-i",
+            str(wav_path),
+            "-af",
+            "loudnorm=I=-16:TP=-1.5:LRA=11",
+            "-c:a",
+            "libmp3lame",
+            "-b:a",
+            "128k",
+            str(mp3_path),
+        ]
+    )
+
+
+def synthesize_scene_kokoro(
+    kokoro,
+    beats: list[dict],
+    voice: str,
+    lang: str,
+    speed: float,
+    lead_in_pause: float,
+    tail_pause: float,
+    pronunciations: dict[str, str],
+    out_mp3: Path,
+) -> tuple[float, list[dict]]:
+    sr = 24000
+    chunks: list[np.ndarray] = [np.zeros(int(sr * lead_in_pause), dtype=np.float32)]
+    cursor = lead_in_pause
     cues: list[dict] = []
-    current_words: list[str] = []
-    current_start: float | None = None
-    current_end = 0.0
 
-    for ev in word_events:
-        w = ev["text"].strip()
-        if not w:
-            continue
-        start = ev["start"]
-        end = ev["end"]
-        projected = " ".join(current_words + [w])
-        if current_words and (len(projected) > max_chars or (current_words[-1].endswith((".", "!", "?")) and len(" ".join(current_words)) > 24)):
-            cues.append(
-                {
-                    "start": round(current_start if current_start is not None else start, 3),
-                    "end": round(current_end, 3),
-                    "text": " ".join(current_words),
-                }
-            )
-            current_words = [w]
-            current_start = start
-            current_end = end
-        else:
-            if current_start is None:
-                current_start = start
-            current_words.append(w)
-            current_end = end
+    for i, beat in enumerate(beats):
+        display_text = beat["text"].strip()
+        spoken_text = apply_pronunciations(display_text, pronunciations)
+        pause_after = float(beat.get("pauseAfter", 0.6))
+        if i == len(beats) - 1:
+            pause_after = max(tail_pause, pause_after * 0.6)
 
-    if current_words:
+        raw_samples, sr = kokoro.create(spoken_text, voice=voice, speed=speed, lang=lang)
+        trimmed = trim_and_fade(raw_samples, sr)
+        beat_dur = len(trimmed) / sr
+
         cues.append(
             {
-                "start": round(current_start if current_start is not None else 0.0, 3),
-                "end": round(current_end, 3),
-                "text": " ".join(current_words),
+                "start": round(cursor, 3),
+                "end": round(cursor + beat_dur, 3),
+                "text": display_text,
             }
         )
-    return cues
+        chunks.append(trimmed)
+        chunks.append(np.zeros(int(sr * pause_after), dtype=np.float32))
+        cursor += beat_dur + pause_after
+
+    full_audio = np.concatenate(chunks)
+    tmp_wav = out_mp3.with_suffix(".wav")
+    sf.write(str(tmp_wav), full_audio, sr)
+    encode_loudnorm_mp3(tmp_wav, out_mp3)
+    tmp_wav.unlink(missing_ok=True)
+
+    actual_dur = ffprobe_duration(out_mp3)
+    return actual_dur, cues
 
 
-async def synthesize_scene(text: str, voice: str, rate: str, out_path: Path) -> list[dict]:
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    communicate = edge_tts.Communicate(text, voice=voice, rate=rate, boundary="SentenceBoundary")
-    sentence_events: list[dict] = []
-    word_events: list[dict] = []
+async def synthesize_scene_edge(
+    beats: list[dict],
+    voice: str,
+    rate: str,
+    lead_in_pause: float,
+    tail_pause: float,
+    pronunciations: dict[str, str],
+    out_mp3: Path,
+) -> tuple[float, list[dict]]:
+    import edge_tts
 
-    with out_path.open("wb") as f:
-        async for chunk in communicate.stream():
-            ctype = chunk.get("type")
-            if ctype == "audio":
-                f.write(chunk["data"])
-            elif ctype == "SentenceBoundary":
-                start_s = chunk["offset"] / 10_000_000.0
-                dur_s = chunk["duration"] / 10_000_000.0
-                sentence_events.append(
-                    {
-                        "start": round(start_s, 3),
-                        "end": round(start_s + dur_s, 3),
-                        "text": chunk["text"].strip(),
-                    }
-                )
-            elif ctype == "WordBoundary":
-                start_s = chunk["offset"] / 10_000_000.0
-                dur_s = chunk["duration"] / 10_000_000.0
-                word_events.append(
-                    {
-                        "start": round(start_s, 3),
-                        "end": round(start_s + dur_s, 3),
-                        "text": chunk["text"].strip(),
-                    }
-                )
+    tmp_dir = out_mp3.parent / f".tmp-{out_mp3.stem}"
+    tmp_dir.mkdir(parents=True, exist_ok=True)
+    concat_lines: list[str] = []
+    cues: list[dict] = []
 
-    if sentence_events:
-        # Keep caption lines comfortable on screen by wrapping very long sentences
-        refined: list[dict] = []
-        for ev in sentence_events:
-            txt = ev["text"]
-            if len(txt) <= 95:
-                refined.append(ev)
-            else:
-                words = txt.split()
-                mid = len(words) // 2
-                part1 = " ".join(words[:mid])
-                part2 = " ".join(words[mid:])
-                dur = max(0.5, ev["end"] - ev["start"])
-                split_t = ev["start"] + dur * (len(part1) / max(len(txt), 1))
-                refined.append({"start": round(ev["start"], 3), "end": round(split_t, 3), "text": part1})
-                refined.append({"start": round(split_t, 3), "end": round(ev["end"], 3), "text": part2})
-        return refined
-    if word_events:
-        return chunk_words_to_cues(word_events)
-    return []
+    def make_silence(dur: float, name: str) -> Path:
+        p = tmp_dir / name
+        subprocess.check_call(
+            [
+                "ffmpeg",
+                "-y",
+                "-loglevel",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "anullsrc=r=24000:cl=mono",
+                "-t",
+                f"{dur:.3f}",
+                "-c:a",
+                "libmp3lame",
+                "-b:a",
+                "64k",
+                str(p),
+            ]
+        )
+        return p
+
+    lead_sil = make_silence(lead_in_pause, "lead.mp3")
+    concat_lines.append(f"file '{lead_sil}'")
+    cursor = lead_in_pause
+
+    for i, beat in enumerate(beats):
+        display_text = beat["text"].strip()
+        spoken_text = apply_pronunciations(display_text, pronunciations)
+        pause_after = float(beat.get("pauseAfter", 0.6))
+        if i == len(beats) - 1:
+            pause_after = tail_pause
+
+        beat_mp3 = tmp_dir / f"beat-{i}.mp3"
+        await edge_tts.Communicate(spoken_text, voice=voice, rate=rate).save(str(beat_mp3))
+        beat_dur = ffprobe_duration(beat_mp3)
+
+        cues.append(
+            {
+                "start": round(cursor, 3),
+                "end": round(cursor + beat_dur, 3),
+                "text": display_text,
+            }
+        )
+        concat_lines.append(f"file '{beat_mp3}'")
+        sil = make_silence(pause_after, f"sil-{i}.mp3")
+        concat_lines.append(f"file '{sil}'")
+        cursor += beat_dur + pause_after
+
+    list_path = tmp_dir / "concat.txt"
+    list_path.write_text("\n".join(concat_lines), encoding="utf-8")
+    subprocess.check_call(
+        [
+            "ffmpeg",
+            "-y",
+            "-loglevel",
+            "error",
+            "-f",
+            "concat",
+            "-safe",
+            "0",
+            "-i",
+            str(list_path),
+            "-af",
+            "loudnorm=I=-16:TP=-1.5:LRA=11",
+            "-c:a",
+            "libmp3lame",
+            "-b:a",
+            "128k",
+            str(out_mp3),
+        ]
+    )
+    shutil.rmtree(tmp_dir, ignore_errors=True)
+    return ffprobe_duration(out_mp3), cues
 
 
 async def main() -> None:
-    if not shutil.which("ffprobe"):
-        raise RuntimeError("ffprobe is required. Install ffmpeg first (brew install ffmpeg).")
+    if not shutil.which("ffprobe") or not shutil.which("ffmpeg"):
+        raise RuntimeError("ffmpeg and ffprobe are required (brew install ffmpeg).")
 
     data = json.loads(SCRIPTS_PATH.read_text(encoding="utf-8"))
-    voice = data.get("voice", "en-GB-SoniaNeural")
-    rate = data.get("rate", "-5%")
+    engine = data.get("engine", "kokoro")
+    voice = data.get("voice", "bf_emma")
+    lang = data.get("lang", "en-gb")
+    speed = float(data.get("speed", 0.94))
+    rate = data.get("rate", "+0%")
+    lead_in_pause = float(data.get("leadInPause", 0.45))
+    tail_pause = float(data.get("tailPause", 0.55))
+    pronunciations: dict[str, str] = data.get("pronunciations", {})
+
+    kokoro = None
+    if engine == "kokoro":
+        from kokoro_onnx import Kokoro
+
+        model_path = MODELS_DIR / "kokoro-v1.0.onnx"
+        voices_path = MODELS_DIR / "voices-v1.0.bin"
+        if not model_path.exists() or not voices_path.exists():
+            raise RuntimeError(
+                f"Kokoro model files missing under {MODELS_DIR}. See scripts/video-guide/README.md."
+            )
+        kokoro = Kokoro(str(model_path), str(voices_path))
+        print(f"Loaded Kokoro-82M voice='{voice}' lang='{lang}' speed={speed}")
 
     AUDIO_DIR.mkdir(parents=True, exist_ok=True)
-    manifest: dict = {"voice": voice, "rate": rate, "chapters": []}
+    manifest: dict = {
+        "engine": engine,
+        "voice": voice,
+        "lang": lang,
+        "speed": speed,
+        "chapters": [],
+    }
     transcripts: dict = {"full-tour": []}
 
     for chapter in data["chapters"]:
@@ -190,31 +327,46 @@ async def main() -> None:
         for scene in chapter["scenes"]:
             scene_id = scene["id"]
             out_audio = chapter_dir / f"{scene_id}.mp3"
+            beats = normalize_beats(scene)
+            full_display_text = " ".join(b["text"].strip() for b in beats)
 
             custom_mp3 = CUSTOM_AUDIO_DIR / slug / f"{scene_id}.mp3"
             custom_wav = CUSTOM_AUDIO_DIR / slug / f"{scene_id}.wav"
 
-            cues: list[dict]
             if custom_mp3.exists():
                 shutil.copy2(custom_mp3, out_audio)
                 dur = ffprobe_duration(out_audio)
-                cues = build_proportional_cues(scene["narration"], dur)
+                cues = build_proportional_cues(full_display_text, dur)
                 print(f"  [custom] {slug}/{scene_id}: {dur:.2f}s")
             elif custom_wav.exists():
-                subprocess.check_call(
-                    ["ffmpeg", "-y", "-i", str(custom_wav), "-codec:a", "libmp3lame", "-qscale:a", "2", str(out_audio)],
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                )
+                encode_loudnorm_mp3(custom_wav, out_audio)
                 dur = ffprobe_duration(out_audio)
-                cues = build_proportional_cues(scene["narration"], dur)
+                cues = build_proportional_cues(full_display_text, dur)
                 print(f"  [custom wav] {slug}/{scene_id}: {dur:.2f}s")
+            elif engine == "kokoro" and kokoro is not None:
+                dur, cues = synthesize_scene_kokoro(
+                    kokoro=kokoro,
+                    beats=beats,
+                    voice=voice,
+                    lang=lang,
+                    speed=speed,
+                    lead_in_pause=lead_in_pause,
+                    tail_pause=tail_pause,
+                    pronunciations=pronunciations,
+                    out_mp3=out_audio,
+                )
+                print(f"  [kokoro] {slug}/{scene_id}: {dur:.2f}s ({len(cues)} beats)")
             else:
-                cues = await synthesize_scene(scene["narration"], voice, rate, out_audio)
-                dur = ffprobe_duration(out_audio)
-                if not cues:
-                    cues = build_proportional_cues(scene["narration"], dur)
-                print(f"  [tts] {slug}/{scene_id}: {dur:.2f}s ({len(cues)} cues)")
+                dur, cues = await synthesize_scene_edge(
+                    beats=beats,
+                    voice=voice,
+                    rate=rate,
+                    lead_in_pause=lead_in_pause,
+                    tail_pause=tail_pause,
+                    pronunciations=pronunciations,
+                    out_mp3=out_audio,
+                )
+                print(f"  [edge] {slug}/{scene_id}: {dur:.2f}s ({len(cues)} beats)")
 
             chapter_manifest["scenes"].append(
                 {
@@ -222,15 +374,15 @@ async def main() -> None:
                     "label": scene["label"],
                     "callout": scene["callout"],
                     "viewport": scene["viewport"],
-                    "narration": scene["narration"],
+                    "narration": full_display_text,
                     "audioPath": str(out_audio.relative_to(ROOT)),
                     "duration": round(dur, 3),
                     "cues": cues,
                 }
             )
-            transcripts[slug].append({"label": scene["label"], "text": scene["narration"]})
+            transcripts[slug].append({"label": scene["label"], "text": full_display_text})
             transcripts["full-tour"].append(
-                {"label": f"Ch. {chapter['number']} · {scene['label']}", "text": scene["narration"]}
+                {"label": f"Ch. {chapter['number']} · {scene['label']}", "text": full_display_text}
             )
 
         manifest["chapters"].append(chapter_manifest)
