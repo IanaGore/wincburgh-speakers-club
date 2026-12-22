@@ -429,6 +429,101 @@
   }
 }
 
+/* Dismissible Member Video Guide welcome card */
+.dash-guide-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 18px;
+  margin-bottom: 24px;
+  border-radius: var(--r-lg);
+  border: 1px solid oklch(1 0 0 / 0.16);
+  background: var(--night-2);
+  color: var(--foreground);
+}
+
+.dash-guide-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.dash-guide-card__eyebrow {
+  font-family: var(--mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--gold);
+  font-weight: 600;
+}
+
+.dash-guide-card__text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--paper-3);
+}
+
+.dash-guide-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.dash-guide-card__cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: var(--r-pill);
+  background: var(--clay-deep);
+  color: var(--paper);
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.dash-guide-card__cta:hover {
+  background: var(--clay);
+}
+
+.dash-guide-card__dismiss {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--r-pill);
+  border: 1px solid oklch(1 0 0 / 0.22);
+  background: transparent;
+  color: var(--paper-3);
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.dash-guide-card__dismiss:hover {
+  background: oklch(1 0 0 / 0.08);
+  color: var(--foreground);
+}
+
+@media (min-width: 768px) {
+  .dash-guide-card {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+  }
+}
+
 @media (max-width: 1023px) {
   .dashboard-grid { grid-template-columns: 1fr; }
   .dashboard-page { padding: 32px 32px; }

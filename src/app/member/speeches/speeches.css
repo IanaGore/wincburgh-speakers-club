@@ -57,6 +57,34 @@
   margin: 0.2rem 0 0;
 }
 
+.speeches-header__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.speeches-help-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--r-pill);
+  border: 1px solid oklch(1 0 0 / 0.22);
+  background: oklch(1 0 0 / 0.05);
+  color: var(--foreground);
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.speeches-help-link:hover {
+  border-color: var(--sage);
+  background: oklch(1 0 0 / 0.1);
+}
+
 .notify-toggle {
   display: flex;
   flex-direction: column;

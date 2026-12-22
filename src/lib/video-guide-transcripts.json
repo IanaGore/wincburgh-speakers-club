@@ -1,0 +1,168 @@
+{
+  "full-tour": [
+    {
+      "label": "Ch. 1 \u00b7 Signing in",
+      "text": "Welcome to the Winchburgh Speakers Club member portal. To get started, visit the login page, enter the email address and password you registered with, and click Log in. If you ever forget your password, simply click Forgot password to receive a fresh reset link by email."
+    },
+    {
+      "label": "Ch. 1 \u00b7 Opening your profile",
+      "text": "Once you are signed in, click Profile in the top navigation bar. Your profile keeps your name, photo, and basic club details in one tidy place so fellow members can recognise you on meeting programmes."
+    },
+    {
+      "label": "Ch. 1 \u00b7 Updating your details & photo",
+      "text": "You can update your bio or contact details whenever you like, and adding a friendly profile photo is completely optional. Press Save when you are finished, and everything updates straight away across the portal."
+    },
+    {
+      "label": "Ch. 2 \u00b7 Your next session",
+      "text": "Your Dashboard is your home page inside the club portal. Right at the top you will see the next upcoming meeting, along with how many roles are already filled and any open slots waiting for a volunteer."
+    },
+    {
+      "label": "Ch. 2 \u00b7 Role draw immunity",
+      "text": "Notice the status banner near the top of the screen. When you volunteer early for any role or speech, you earn immunity from the random role draw for upcoming sessions. It is our way of saying thank you for stepping forward."
+    },
+    {
+      "label": "Ch. 2 \u00b7 Volunteering for a role",
+      "text": "To claim an open role, simply click the Volunteer button beside it. Your name appears on the programme immediately, and your immunity status updates automatically. If you volunteer for a speech slot, you can add your speech title and level too."
+    },
+    {
+      "label": "Ch. 2 \u00b7 Plans change? Drop or mark away",
+      "text": "If plans change, click Drop out to free up your role cleanly for another member. And if you know you cannot attend a future meeting, tap Can't attend so the committee leaves you out of the random draw."
+    },
+    {
+      "label": "Ch. 3 \u00b7 Your Next Speech banner",
+      "text": "Open Speeches in the top menu to reach your Speech Tracker. At the top, the encouraging Next Speech banner highlights your next milestone along with quick buttons to add a speech or check any unread feedback."
+    },
+    {
+      "label": "Ch. 3 \u00b7 All four ASC pathways",
+      "text": "Inside My Progress, all four core ASC speaking pathways are neatly organised: Foundation, Certificate of Achievement, Diploma in Public Speaking, and Applied Public Speaking. Your current pathway opens automatically, and if you already completed a speech before joining this site, you can tick it off using the plain-English pre-portal button."
+    },
+    {
+      "label": "Ch. 3 \u00b7 Adding a speech in 3 fields",
+      "text": "To log a planned or past speech, click Add a Speech. You only need three essential details upfront: the speech title, the date, and your ASC level. Extra options such as timing, evaluator, or script uploads sit neatly inside an optional section so the form never feels overwhelming."
+    },
+    {
+      "label": "Ch. 3 \u00b7 Record of Achievement",
+      "text": "Whenever you want a clean summary of your speaking journey, switch to the Record of Achievement tab. It brings together your completed milestones and club roles in a printable view, while keeping all private notes and uploads hidden."
+    },
+    {
+      "label": "Ch. 4 \u00b7 Opening your speech card",
+      "text": "Uploading speech material is completely optional, and your privacy comes first. Open the My Speeches tab to find your speech card, where you can add scripts, slides, or a safe web link to a video recording."
+    },
+    {
+      "label": "Ch. 4 \u00b7 Choosing who can view uploads",
+      "text": "Every upload defaults to Only me, private, so nobody else can open it unless you change the setting. Choose Me plus my Evaluator if you would like your evaluator to preview slides before the meeting, or Shared with club members only if you are happy for the whole club to view it."
+    },
+    {
+      "label": "Ch. 4 \u00b7 Paper slip upload on your phone",
+      "text": "If you receive a handwritten paper evaluation slip on club night, you can keep it safe right from your phone. Open your speech, scroll to Handwritten evaluation slip, and choose a photo or PDF from your camera or files. Paper slips are always stored privately for you alone."
+    },
+    {
+      "label": "Ch. 5 \u00b7 Reading your private feedback",
+      "text": "All written feedback in the portal is strictly speaker-private. Open My Speeches to read your evaluator notes and encouraging slips from fellow members. You will see a small badge whenever new feedback arrives, and you can switch feedback email alerts on or off at the top of the page."
+    },
+    {
+      "label": "Ch. 5 \u00b7 Leaving an evaluation on your phone",
+      "text": "On club night, tap Give Feedback on your phone. Any speeches you are assigned to evaluate appear right at the top, complete with the speech aims and a simple structure \u2014 what went well, what could be even stronger, and one gentle next step to focus on."
+    },
+    {
+      "label": "Ch. 5 \u00b7 Quick encouragement for fellow speakers",
+      "text": "Just below your assigned evaluations, you can leave a quick encouragement note for any fellow speaker, grouped cleanly by meeting night. Share what worked well, add an optional suggestion, and tick anonymous if you prefer. Only that speaker will see your note."
+    },
+    {
+      "label": "Ch. 6 \u00b7 Exploring Role Resources",
+      "text": "Whenever you take on a new club-night role, click Resources in the top menu. You will find this video guide right at the top, followed by clear preparation cards for Chairperson, Timekeeper, Topics Chair, Evaluator, and General Evaluator."
+    },
+    {
+      "label": "Ch. 6 \u00b7 Reading or printing a role sheet",
+      "text": "Open any role card to view step-by-step advice, timing tips, and downloadable templates. Every guide is formatted to print cleanly onto paper if you like bringing notes to the meeting. Thank you for watching, and enjoy your time with Winchburgh Speakers Club."
+    }
+  ],
+  "01-logging-in-and-profile": [
+    {
+      "label": "Signing in",
+      "text": "Welcome to the Winchburgh Speakers Club member portal. To get started, visit the login page, enter the email address and password you registered with, and click Log in. If you ever forget your password, simply click Forgot password to receive a fresh reset link by email."
+    },
+    {
+      "label": "Opening your profile",
+      "text": "Once you are signed in, click Profile in the top navigation bar. Your profile keeps your name, photo, and basic club details in one tidy place so fellow members can recognise you on meeting programmes."
+    },
+    {
+      "label": "Updating your details & photo",
+      "text": "You can update your bio or contact details whenever you like, and adding a friendly profile photo is completely optional. Press Save when you are finished, and everything updates straight away across the portal."
+    }
+  ],
+  "02-dashboard-volunteering-immunity": [
+    {
+      "label": "Your next session",
+      "text": "Your Dashboard is your home page inside the club portal. Right at the top you will see the next upcoming meeting, along with how many roles are already filled and any open slots waiting for a volunteer."
+    },
+    {
+      "label": "Role draw immunity",
+      "text": "Notice the status banner near the top of the screen. When you volunteer early for any role or speech, you earn immunity from the random role draw for upcoming sessions. It is our way of saying thank you for stepping forward."
+    },
+    {
+      "label": "Volunteering for a role",
+      "text": "To claim an open role, simply click the Volunteer button beside it. Your name appears on the programme immediately, and your immunity status updates automatically. If you volunteer for a speech slot, you can add your speech title and level too."
+    },
+    {
+      "label": "Plans change? Drop or mark away",
+      "text": "If plans change, click Drop out to free up your role cleanly for another member. And if you know you cannot attend a future meeting, tap Can't attend so the committee leaves you out of the random draw."
+    }
+  ],
+  "03-asc-pathways-and-logging-speeches": [
+    {
+      "label": "Your Next Speech banner",
+      "text": "Open Speeches in the top menu to reach your Speech Tracker. At the top, the encouraging Next Speech banner highlights your next milestone along with quick buttons to add a speech or check any unread feedback."
+    },
+    {
+      "label": "All four ASC pathways",
+      "text": "Inside My Progress, all four core ASC speaking pathways are neatly organised: Foundation, Certificate of Achievement, Diploma in Public Speaking, and Applied Public Speaking. Your current pathway opens automatically, and if you already completed a speech before joining this site, you can tick it off using the plain-English pre-portal button."
+    },
+    {
+      "label": "Adding a speech in 3 fields",
+      "text": "To log a planned or past speech, click Add a Speech. You only need three essential details upfront: the speech title, the date, and your ASC level. Extra options such as timing, evaluator, or script uploads sit neatly inside an optional section so the form never feels overwhelming."
+    },
+    {
+      "label": "Record of Achievement",
+      "text": "Whenever you want a clean summary of your speaking journey, switch to the Record of Achievement tab. It brings together your completed milestones and club roles in a printable view, while keeping all private notes and uploads hidden."
+    }
+  ],
+  "04-private-speech-uploads-and-paper-slips": [
+    {
+      "label": "Opening your speech card",
+      "text": "Uploading speech material is completely optional, and your privacy comes first. Open the My Speeches tab to find your speech card, where you can add scripts, slides, or a safe web link to a video recording."
+    },
+    {
+      "label": "Choosing who can view uploads",
+      "text": "Every upload defaults to Only me, private, so nobody else can open it unless you change the setting. Choose Me plus my Evaluator if you would like your evaluator to preview slides before the meeting, or Shared with club members only if you are happy for the whole club to view it."
+    },
+    {
+      "label": "Paper slip upload on your phone",
+      "text": "If you receive a handwritten paper evaluation slip on club night, you can keep it safe right from your phone. Open your speech, scroll to Handwritten evaluation slip, and choose a photo or PDF from your camera or files. Paper slips are always stored privately for you alone."
+    }
+  ],
+  "05-giving-and-reading-private-feedback": [
+    {
+      "label": "Reading your private feedback",
+      "text": "All written feedback in the portal is strictly speaker-private. Open My Speeches to read your evaluator notes and encouraging slips from fellow members. You will see a small badge whenever new feedback arrives, and you can switch feedback email alerts on or off at the top of the page."
+    },
+    {
+      "label": "Leaving an evaluation on your phone",
+      "text": "On club night, tap Give Feedback on your phone. Any speeches you are assigned to evaluate appear right at the top, complete with the speech aims and a simple structure \u2014 what went well, what could be even stronger, and one gentle next step to focus on."
+    },
+    {
+      "label": "Quick encouragement for fellow speakers",
+      "text": "Just below your assigned evaluations, you can leave a quick encouragement note for any fellow speaker, grouped cleanly by meeting night. Share what worked well, add an optional suggestion, and tick anonymous if you prefer. Only that speaker will see your note."
+    }
+  ],
+  "06-role-guides-and-resources": [
+    {
+      "label": "Exploring Role Resources",
+      "text": "Whenever you take on a new club-night role, click Resources in the top menu. You will find this video guide right at the top, followed by clear preparation cards for Chairperson, Timekeeper, Topics Chair, Evaluator, and General Evaluator."
+    },
+    {
+      "label": "Reading or printing a role sheet",
+      "text": "Open any role card to view step-by-step advice, timing tips, and downloadable templates. Every guide is formatted to print cleanly onto paper if you like bringing notes to the meeting. Thank you for watching, and enjoy your time with Winchburgh Speakers Club."
+    }
+  ]
+}
