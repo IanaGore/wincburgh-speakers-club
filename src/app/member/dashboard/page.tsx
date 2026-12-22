@@ -6,8 +6,16 @@ import VolunteerForm from './VolunteerForm'
 import EditSpeechForm from './EditSpeechForm'
 import DropRoleButton from './DropRoleButton'
 import DashboardGreeting from './DashboardGreeting'
+import UnavailabilityButton from './UnavailabilityButton'
 import { groupAssignments } from '@/lib/assignments'
 import { computePathwaySummary, computeTrackProgress } from '@/lib/pathways'
+import {
+  DEFAULT_ROLE_PICKER_CONFIG,
+  computeMemberImmunity,
+  isEligibleClubMember,
+  type AssignmentSource,
+  type HistoricalMeeting,
+} from '@/lib/role-picker'
 import { extractMeetingDate, isSpeechRoleName } from '@/lib/speech-sync'
 import './dashboard.css'
 
@@ -108,8 +116,15 @@ export default async function MemberDashboard() {
     myAssignmentsRes,
     evaluatedManualRes,
     directoryRes,
+    pickerSettingsRes,
+    myUnavailabilityRes,
+    pastMeetingsListRes,
   ] = await Promise.all([
-    supabase.from('profiles').select('full_name').eq('id', user.id).single(),
+    supabase
+      .from('profiles')
+      .select('full_name, is_active, club_roles')
+      .eq('id', user.id)
+      .single(),
     supabase
       .from('meetings')
       .select(`
@@ -141,7 +156,7 @@ export default async function MemberDashboard() {
       .eq('member_id', user.id),
     supabase
       .from('meeting_assignments')
-      .select('id, role_name, meetings(meeting_date)')
+      .select('id, meeting_id, role_name, assignment_source, meetings(meeting_date)')
       .eq('member_id', user.id),
     supabase
       .from('speeches')
@@ -150,6 +165,23 @@ export default async function MemberDashboard() {
       .is('meeting_assignment_id', null)
       .not('evaluated_at', 'is', null),
     supabase.rpc('get_member_directory'),
+    supabase
+      .from('site_settings')
+      .select(
+        'role_picker_volunteer_immunity_sessions, role_picker_random_cooldown_sessions, role_picker_newcomer_min_speeches',
+      )
+      .eq('id', 1)
+      .maybeSingle(),
+    supabase
+      .from('meeting_unavailability')
+      .select('meeting_id')
+      .eq('member_id', user.id),
+    supabase
+      .from('meetings')
+      .select('id, meeting_date')
+      .lt('meeting_date', todayIso)
+      .order('meeting_date', { ascending: false })
+      .limit(15),
   ])
 
   const profile = profileRes.data
@@ -237,7 +269,79 @@ export default async function MemberDashboard() {
 
   const [nextMeeting, ...otherMeetings] = meetings ?? []
 
+  const unavailableMeetingIds = new Set(
+    (myUnavailabilityRes.data ?? []).map((r) => r.meeting_id as string),
+  )
+
+  const pickerConfig = {
+    volunteerImmunitySessions:
+      pickerSettingsRes.data?.role_picker_volunteer_immunity_sessions ??
+      DEFAULT_ROLE_PICKER_CONFIG.volunteerImmunitySessions,
+    randomCooldownSessions:
+      pickerSettingsRes.data?.role_picker_random_cooldown_sessions ??
+      DEFAULT_ROLE_PICKER_CONFIG.randomCooldownSessions,
+    newcomerMinSpeeches:
+      pickerSettingsRes.data?.role_picker_newcomer_min_speeches ??
+      DEFAULT_ROLE_PICKER_CONFIG.newcomerMinSpeeches,
+  }
+
+  const showImmunityPill =
+    Boolean(profile) &&
+    isEligibleClubMember({
+      id: user.id,
+      full_name: profile?.full_name ?? null,
+      is_active: profile?.is_active as boolean | null,
+      club_roles: (profile?.club_roles as string[] | null) ?? null,
+    })
+
+  let myImmunityInfo: ReturnType<typeof computeMemberImmunity>[string] | null = null
+  if (showImmunityPill) {
+    const myAssignmentsByMeeting = new Map<
+      string,
+      Array<{ member_id: string; role_name: string; assignment_source: AssignmentSource }>
+    >()
+    for (const a of myAssignmentsRes.data ?? []) {
+      const mid = (a as { meeting_id?: string | null }).meeting_id
+      if (!mid) continue
+      const list = myAssignmentsByMeeting.get(mid) ?? []
+      list.push({
+        member_id: user.id,
+        role_name: a.role_name as string,
+        assignment_source:
+          ((a as { assignment_source?: AssignmentSource | null }).assignment_source) ??
+          'volunteer',
+      })
+      myAssignmentsByMeeting.set(mid, list)
+    }
+
+    const pastMeetingsForImmunity: HistoricalMeeting[] = (
+      pastMeetingsListRes.data ?? []
+    ).map((m) => ({
+      id: m.id as string,
+      meeting_date: m.meeting_date as string,
+      assignments: myAssignmentsByMeeting.get(m.id as string) ?? [],
+    }))
+
+    const targetDate = nextMeeting?.meeting_date ?? todayIso
+    const computed = computeMemberImmunity({
+      members: [
+        {
+          id: user.id,
+          full_name: profile?.full_name ?? null,
+          is_active: profile?.is_active as boolean | null,
+          club_roles: (profile?.club_roles as string[] | null) ?? null,
+          delivered_speeches_count: speechCount,
+        },
+      ],
+      pastMeetings: pastMeetingsForImmunity,
+      targetMeetingDate: targetDate,
+      config: pickerConfig,
+    })
+    myImmunityInfo = computed[user.id] ?? null
+  }
+
   const nextAssignments = nextMeeting?.meeting_assignments ?? []
+  const hasRoleInNext = nextAssignments.some((a: any) => a.member_id === user.id)
   const { pairs, unpaired, others } = groupAssignments(nextAssignments)
   const allNextRoles = [...others, ...pairs.flatMap(p => [p.speech, p.evaluator].filter(Boolean)), ...unpaired]
   const filledNext = nextAssignments.filter((a: any) => a.member_id).length
@@ -249,6 +353,28 @@ export default async function MemberDashboard() {
     <main id="main-content" className="dashboard-page">
       {/* Greeting */}
       <DashboardGreeting firstName={firstName} />
+
+      {myImmunityInfo && (
+        <div
+          className={`dash-immunity-banner dash-immunity-banner--${myImmunityInfo.status}`}
+          role="status"
+        >
+          <span className="dash-immunity-banner__badge">
+            {myImmunityInfo.status === 'volunteer_immune'
+              ? 'Protected'
+              : myImmunityInfo.status === 'cooldown'
+                ? 'Resting'
+                : 'In the draw'}
+          </span>
+          <p className="dash-immunity-banner__text">
+            {myImmunityInfo.status === 'volunteer_immune'
+              ? `Protected from random draw for the next ${myImmunityInfo.remainingSessions} ${myImmunityInfo.remainingSessions === 1 ? 'session' : 'sessions'} — thanks for volunteering!`
+              : myImmunityInfo.status === 'cooldown'
+                ? `Resting this session — back in the draw pool next time (or volunteer anytime to earn ${pickerConfig.volunteerImmunitySessions} ${pickerConfig.volunteerImmunitySessions === 1 ? 'session' : 'sessions'} of immunity).`
+                : `In the draw pool for open roles — volunteer for a role to earn ${pickerConfig.volunteerImmunitySessions} ${pickerConfig.volunteerImmunitySessions === 1 ? 'session' : 'sessions'} of immunity.`}
+          </p>
+        </div>
+      )}
 
       <div className="dashboard-grid">
         {/* Main column */}
@@ -264,7 +390,16 @@ export default async function MemberDashboard() {
                       weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
                     })}
                   </h2>
-                  <span className="dash-fill-badge">{filledNext}/{totalNext} filled</span>
+                  <div className="dash-next-header-actions">
+                    <span className="dash-fill-badge">{filledNext}/{totalNext} filled</span>
+                    {!hasRoleInNext && (
+                      <UnavailabilityButton
+                        meetingId={nextMeeting.id}
+                        initialUnavailable={unavailableMeetingIds.has(nextMeeting.id)}
+                        dark
+                      />
+                    )}
+                  </div>
                 </div>
                 {nextMeeting.theme && (
                   <p className="dash-next-theme">Theme: {nextMeeting.theme}</p>
@@ -294,6 +429,9 @@ export default async function MemberDashboard() {
               {otherMeetings.map((meeting: any) => {
                 const filled = meeting.meeting_assignments?.filter((a: any) => a.member_id).length ?? 0
                 const total  = meeting.meeting_assignments?.length ?? 0
+                const hasRoleInMeeting = (meeting.meeting_assignments ?? []).some(
+                  (a: any) => a.member_id === user.id,
+                )
                 const { pairs: mPairs, unpaired: mUnpaired, others: mOthers } = groupAssignments(meeting.meeting_assignments ?? [])
                 const allRoles = [...mOthers, ...mPairs.flatMap((p: any) => [p.speech, p.evaluator].filter(Boolean)), ...mUnpaired]
                 return (
@@ -304,9 +442,17 @@ export default async function MemberDashboard() {
                           weekday: 'long', day: 'numeric', month: 'long'
                         })}
                       </span>
-                      <span className="dash-fill-badge" style={{ border: '1px solid var(--rule)', background: 'var(--paper-2)', color: 'var(--ink-3)' }}>
-                        {filled}/{total}
-                      </span>
+                      <div className="dash-meeting-item-header-actions">
+                        <span className="dash-fill-badge" style={{ border: '1px solid var(--rule)', background: 'var(--paper-2)', color: 'var(--ink-3)' }}>
+                          {filled}/{total}
+                        </span>
+                        {!hasRoleInMeeting && (
+                          <UnavailabilityButton
+                            meetingId={meeting.id}
+                            initialUnavailable={unavailableMeetingIds.has(meeting.id)}
+                          />
+                        )}
+                      </div>
                     </div>
                     {meeting.theme && (
                       <p className="dash-meeting-item-theme">Theme: {meeting.theme}</p>

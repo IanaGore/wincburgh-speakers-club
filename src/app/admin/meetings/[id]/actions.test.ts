@@ -2,15 +2,21 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   createClient: vi.fn(),
+  createServiceClient: vi.fn(),
   revalidatePath: vi.fn(),
   checkAdmin: vi.fn(),
   syncAssignmentToSpeech: vi.fn(),
   unlinkSpeechFromAssignment: vi.fn(),
+  sendRoleAssignedNotification: vi.fn(),
 }))
 
 vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath }))
 vi.mock('@/utils/supabase/server', () => ({ createClient: mocks.createClient }))
+vi.mock('@/utils/supabase/service', () => ({ createServiceClient: mocks.createServiceClient }))
 vi.mock('@/utils/supabase/auth-helpers', () => ({ checkAdmin: mocks.checkAdmin }))
+vi.mock('@/lib/email', () => ({
+  sendRoleAssignedNotification: mocks.sendRoleAssignedNotification,
+}))
 vi.mock('@/lib/speech-sync', async () => {
   const actual = await vi.importActual<typeof import('@/lib/speech-sync')>('@/lib/speech-sync')
   return {
@@ -22,6 +28,7 @@ vi.mock('@/lib/speech-sync', async () => {
 
 import {
   addCustomRole,
+  confirmRandomAssignments,
   quickAssignMember,
   updateAssignment,
   updateMeetingDetails,
@@ -216,6 +223,7 @@ describe('meeting management actions', () => {
                 neq: vi.fn(() => ({
                   limit: vi.fn().mockResolvedValue({ data: [], error: null }),
                 })),
+                maybeSingle: vi.fn().mockResolvedValue({ data: { member_id: 'u1' }, error: null }),
               })),
             })),
           })),
@@ -241,6 +249,7 @@ describe('meeting management actions', () => {
         speech_level: null,
         speech_title: null,
         speech_length: null,
+        assignment_source: 'volunteer',
       })
 
       await updateAssignment(
@@ -255,6 +264,7 @@ describe('meeting management actions', () => {
         }),
       )
 
+      // member_id did not change (still u1) -> preserves existing assignment_source
       expect(updateSpy).toHaveBeenLastCalledWith({
         role_name: 'Topics Chair',
         member_id: 'u1',
@@ -277,6 +287,7 @@ describe('meeting management actions', () => {
                 neq: vi.fn(() => ({
                   limit: vi.fn().mockResolvedValue({ data: [], error: null }),
                 })),
+                maybeSingle: vi.fn().mockResolvedValue({ data: { member_id: null }, error: null }),
               })),
             })),
           })),
@@ -303,6 +314,7 @@ describe('meeting management actions', () => {
         speech_level: 'F2',
         speech_title: 'My Speech',
         speech_length: '5 - 7 minutes',
+        assignment_source: 'admin',
       })
     })
   })
@@ -366,6 +378,7 @@ describe('meeting management actions', () => {
         speech_title: null,
         speech_level: null,
         speech_length: null,
+        assignment_source: 'admin',
       })
 
       expect(await quickAssignMember('a1', 'm1', 'u2')).toEqual({ ok: true })
@@ -374,6 +387,7 @@ describe('meeting management actions', () => {
         speech_title: null,
         speech_level: null,
         speech_length: null,
+        assignment_source: 'admin',
       })
 
       expect(await quickAssignMember('a1', 'm1', null)).toEqual({ ok: true })
@@ -382,6 +396,7 @@ describe('meeting management actions', () => {
         speech_title: null,
         speech_level: null,
         speech_length: null,
+        assignment_source: 'volunteer',
       })
     })
   })
@@ -458,7 +473,236 @@ describe('meeting management actions', () => {
         meeting_id: 'm1',
         role_name: 'Guest Speaker',
         member_id: 'u3',
+        assignment_source: 'admin',
       })
+    })
+  })
+
+  describe('confirmRandomAssignments', () => {
+    it('propagates checkAdmin rejection for non-admins', async () => {
+      mocks.checkAdmin.mockRejectedValueOnce(new Error('Unauthorized'))
+
+      await expect(
+        confirmRandomAssignments(
+          makeFormData({
+            meeting_id: 'm1',
+            assignments: JSON.stringify([{ assignment_id: 'a1', member_id: 'u1' }]),
+            notify_members: 'false',
+          }),
+        ),
+      ).rejects.toThrow('Unauthorized')
+    })
+
+    it('rejects duplicate member assignments in the payload', async () => {
+      mocks.createClient.mockResolvedValueOnce({ from: vi.fn() })
+
+      const res = await confirmRandomAssignments(
+        makeFormData({
+          meeting_id: 'm1',
+          assignments: JSON.stringify([
+            { assignment_id: 'a1', member_id: 'u1' },
+            { assignment_id: 'a2', member_id: 'u1' },
+          ]),
+          notify_members: 'false',
+        }),
+      )
+
+      expect(res).toEqual({
+        error: 'A member cannot be assigned to more than one role in the same session.',
+      })
+    })
+
+    it('rejects speech roles and already-filled slots', async () => {
+      mocks.createClient.mockResolvedValueOnce({
+        from: vi.fn((table: string) => {
+          if (table === 'meetings') {
+            return {
+              select: vi.fn(() => ({
+                eq: vi.fn(() => ({
+                  single: vi.fn().mockResolvedValue({
+                    data: { id: 'm1', meeting_date: '2026-07-07' },
+                    error: null,
+                  }),
+                })),
+              })),
+            }
+          }
+          return {
+            select: vi.fn(() => ({
+              eq: vi.fn().mockResolvedValue({
+                data: [{ id: 's1', role_name: 'Speech 1', member_id: null }],
+                error: null,
+              }),
+            })),
+          }
+        }),
+      })
+
+      const resSpeech = await confirmRandomAssignments(
+        makeFormData({
+          meeting_id: 'm1',
+          assignments: JSON.stringify([{ assignment_id: 's1', member_id: 'u1' }]),
+          notify_members: 'false',
+        }),
+      )
+      expect(resSpeech).toEqual({
+        error: 'Cannot randomly assign speech slot "Speech 1".',
+      })
+
+      mocks.createClient.mockResolvedValueOnce({
+        from: vi.fn((table: string) => {
+          if (table === 'meetings') {
+            return {
+              select: vi.fn(() => ({
+                eq: vi.fn(() => ({
+                  single: vi.fn().mockResolvedValue({
+                    data: { id: 'm1', meeting_date: '2026-07-07' },
+                    error: null,
+                  }),
+                })),
+              })),
+            }
+          }
+          return {
+            select: vi.fn(() => ({
+              eq: vi.fn().mockResolvedValue({
+                data: [{ id: 'tk', role_name: 'Timekeeper', member_id: 'u2' }],
+                error: null,
+              }),
+            })),
+          }
+        }),
+      })
+
+      const resFilled = await confirmRandomAssignments(
+        makeFormData({
+          meeting_id: 'm1',
+          assignments: JSON.stringify([{ assignment_id: 'tk', member_id: 'u1' }]),
+          notify_members: 'false',
+        }),
+      )
+      expect(resFilled).toEqual({
+        error: 'Role "Timekeeper" has already been filled. Refresh and draw again.',
+      })
+    })
+
+    it('rejects assigning a member who already holds a role in the meeting', async () => {
+      mocks.createClient.mockResolvedValueOnce({
+        from: vi.fn((table: string) => {
+          if (table === 'meetings') {
+            return {
+              select: vi.fn(() => ({
+                eq: vi.fn(() => ({
+                  single: vi.fn().mockResolvedValue({
+                    data: { id: 'm1', meeting_date: '2026-07-07' },
+                    error: null,
+                  }),
+                })),
+              })),
+            }
+          }
+          return {
+            select: vi.fn(() => ({
+              eq: vi.fn().mockResolvedValue({
+                data: [
+                  { id: 's1', role_name: 'Speech 1', member_id: 'u1' },
+                  { id: 'tk', role_name: 'Timekeeper', member_id: null },
+                ],
+                error: null,
+              }),
+            })),
+          }
+        }),
+      })
+
+      const res = await confirmRandomAssignments(
+        makeFormData({
+          meeting_id: 'm1',
+          assignments: JSON.stringify([{ assignment_id: 'tk', member_id: 'u1' }]),
+          notify_members: 'false',
+        }),
+      )
+      expect(res).toEqual({
+        error: 'One or more selected members already hold a role in this session.',
+      })
+    })
+
+    it('confirms valid assignments with assignment_source random and clears unavailability', async () => {
+      const updateSpy = vi.fn(() => ({
+        eq: vi.fn(() => ({
+          eq: vi.fn(() => ({
+            is: vi.fn(() => ({
+              select: vi.fn(() => ({
+                maybeSingle: vi.fn().mockResolvedValue({ data: { id: 'tk' }, error: null }),
+              })),
+            })),
+          })),
+        })),
+      }))
+      const deleteUnavailSpy = vi.fn(() => ({
+        eq: vi.fn(() => ({
+          in: vi.fn().mockResolvedValue({ error: null }),
+        })),
+      }))
+
+      mocks.createClient.mockResolvedValueOnce({
+        from: vi.fn((table: string) => {
+          if (table === 'meetings') {
+            return {
+              select: vi.fn(() => ({
+                eq: vi.fn(() => ({
+                  single: vi.fn().mockResolvedValue({
+                    data: { id: 'm1', meeting_date: '2026-07-07' },
+                    error: null,
+                  }),
+                })),
+              })),
+            }
+          }
+          if (table === 'meeting_assignments') {
+            return {
+              select: vi.fn(() => ({
+                eq: vi.fn().mockResolvedValue({
+                  data: [{ id: 'tk', role_name: 'Timekeeper', member_id: null }],
+                  error: null,
+                }),
+              })),
+              update: updateSpy,
+            }
+          }
+          if (table === 'profiles') {
+            return {
+              select: vi.fn(() => ({
+                in: vi.fn().mockResolvedValue({
+                  data: [{ id: 'u1', full_name: 'Alice', is_active: true }],
+                  error: null,
+                }),
+              })),
+            }
+          }
+          if (table === 'meeting_unavailability') {
+            return { delete: deleteUnavailSpy }
+          }
+          return {}
+        }),
+      })
+
+      const res = await confirmRandomAssignments(
+        makeFormData({
+          meeting_id: 'm1',
+          assignments: JSON.stringify([{ assignment_id: 'tk', member_id: 'u1' }]),
+          notify_members: 'false',
+        }),
+      )
+
+      expect(res).toEqual({ ok: true, assignedCount: 1 })
+      expect(updateSpy).toHaveBeenCalledWith({
+        member_id: 'u1',
+        assignment_source: 'random',
+      })
+      expect(deleteUnavailSpy).toHaveBeenCalled()
+      expect(mocks.revalidatePath).toHaveBeenCalledWith('/admin/meetings/m1')
+      expect(mocks.revalidatePath).toHaveBeenCalledWith('/member/dashboard')
     })
   })
 })
