@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { updateSpeechDetails, dropRole } from './actions'
+import { GENERAL_PATHWAY_CODE, GENERAL_PATHWAY_LABEL, getPathwayOptGroups } from '@/lib/pathways'
 
 interface Assignment {
   id: string
@@ -51,11 +52,17 @@ export default function EditSpeechForm({ assignment, dark = false }: { assignmen
           className={selectClass}
         >
           <option value="">Select Level...</option>
-          <optgroup label="Foundation">
-            {['F1', 'F2', 'F3', 'F4', 'F5'].map(l => <option key={l} value={l}>{l}</option>)}
-          </optgroup>
-          <optgroup label="Advanced">
-            {['A1', 'A2', 'A3', 'A4', 'A5'].map(l => <option key={l} value={l}>{l}</option>)}
+          {getPathwayOptGroups().map(group => (
+            <optgroup key={group.label} label={group.label}>
+              {group.options.map(opt => (
+                <option key={opt.code} value={opt.code}>
+                  {opt.code} — {opt.name}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+          <optgroup label="Other">
+            <option value={GENERAL_PATHWAY_CODE}>{GENERAL_PATHWAY_LABEL}</option>
           </optgroup>
         </select>
         <input

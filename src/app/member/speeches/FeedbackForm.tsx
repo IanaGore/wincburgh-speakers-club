@@ -2,9 +2,13 @@
 
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
+import {
+  APPLIED_CONFIRMATION_STATES,
+  isAppliedCode,
+  requiresEvaluatorPass,
+} from '@/lib/pathways'
 import { saveEvaluation } from './actions'
 import { getFaro } from '@/lib/faro'
-import { isAdvancedCode } from '@/lib/pathways'
 
 type FeedbackFormProps = {
   speechId: string
@@ -14,6 +18,7 @@ type FeedbackFormProps = {
   defaultNextFocus?: string | null
   defaultNotes?: string | null
   defaultOutcome?: string | null
+  defaultAppliedConfirmed?: string | null
 }
 
 export default function FeedbackForm({
@@ -24,15 +29,15 @@ export default function FeedbackForm({
   defaultNextFocus,
   defaultNotes,
   defaultOutcome,
+  defaultAppliedConfirmed,
 }: FeedbackFormProps) {
   const router = useRouter()
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
 
-  const showOutcome = isAdvancedCode(pathway)
-  const prefillAdditionalNotes =
-    defaultNotes && !defaultNotes.startsWith('Strengths (Continue):') ? defaultNotes : ''
+  const showOutcome = requiresEvaluatorPass(pathway)
+  const showAppliedConfirmed = isAppliedCode(pathway)
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -50,7 +55,7 @@ export default function FeedbackForm({
         getFaro()?.api.pushEvent('speech_submitted', { speechId })
         setSaved(true)
         router.refresh()
-        setTimeout(() => setSaved(false), 3000)
+        setTimeout(() => setSaved(false), 3500)
       } catch {
         setError('Could not save evaluation. Please try again.')
       }
@@ -63,7 +68,7 @@ export default function FeedbackForm({
 
       <div className="speech-edit-form__field">
         <label htmlFor={`eval-strengths-${speechId}`} className="wsc-label">
-          Strengths — What to Continue (E.E.C.)
+          What worked well? (Continue)
         </label>
         <textarea
           id={`eval-strengths-${speechId}`}
@@ -71,14 +76,14 @@ export default function FeedbackForm({
           defaultValue={defaultStrengths ?? ''}
           rows={3}
           maxLength={4000}
-          placeholder="What did the speaker do well and what impact did it have on the audience?"
+          placeholder="Share what landed well and what effect it had on the audience…"
           className="wsc-textarea speech-edit-form__textarea"
         />
       </div>
 
       <div className="speech-edit-form__field">
         <label htmlFor={`eval-improvements-${speechId}`} className="wsc-label">
-          2–3 Specific Improvements — What to Change
+          2–3 specific suggestions to try next (Change)
         </label>
         <textarea
           id={`eval-improvements-${speechId}`}
@@ -86,7 +91,7 @@ export default function FeedbackForm({
           defaultValue={defaultImprovements ?? ''}
           rows={3}
           maxLength={4000}
-          placeholder="Pick 2 or 3 specific points with examples of what 'better' looks like…"
+          placeholder="Pick 2 or 3 practical ideas with examples of what 'even better' could look like…"
           className="wsc-textarea speech-edit-form__textarea"
         />
       </div>
@@ -94,7 +99,7 @@ export default function FeedbackForm({
       <div className="speech-edit-form__grid">
         <div className="speech-edit-form__field">
           <label htmlFor={`eval-next-${speechId}`} className="wsc-label">
-            Next-Level Focus
+            Focus for their next speech
           </label>
           <input
             id={`eval-next-${speechId}`}
@@ -110,7 +115,7 @@ export default function FeedbackForm({
         {showOutcome && (
           <div className="speech-edit-form__field">
             <label htmlFor={`eval-outcome-${speechId}`} className="wsc-label">
-              ASC Certificate Outcome (A-Level)
+              Evaluation Outcome (Achievement / Diploma)
             </label>
             <select
               id={`eval-outcome-${speechId}`}
@@ -119,8 +124,28 @@ export default function FeedbackForm({
               className="wsc-input"
             >
               <option value="">Not yet assessed</option>
-              <option value="passed">Passed — progress to next level</option>
-              <option value="retry">Try again — repeat this level</option>
+              <option value="passed">Passed — ready to move on</option>
+              <option value="retry">Try again — repeat this assignment</option>
+            </select>
+          </div>
+        )}
+
+        {showAppliedConfirmed && (
+          <div className="speech-edit-form__field">
+            <label htmlFor={`eval-applied-${speechId}`} className="wsc-label">
+              Audience Confirmation (Show of hands)
+            </label>
+            <select
+              id={`eval-applied-${speechId}`}
+              name="applied_audience_confirmed"
+              defaultValue={defaultAppliedConfirmed ?? 'pending'}
+              className="wsc-input"
+            >
+              {APPLIED_CONFIRMATION_STATES.map(s => (
+                <option key={s.value} value={s.value}>
+                  {s.label}
+                </option>
+              ))}
             </select>
           </div>
         )}
@@ -128,15 +153,15 @@ export default function FeedbackForm({
 
       <div className="speech-edit-form__field">
         <label htmlFor={`eval-notes-${speechId}`} className="wsc-label">
-          Additional Notes (Optional)
+          Additional Encouragement or Notes (Optional)
         </label>
         <textarea
           id={`eval-notes-${speechId}`}
           name="feedback_notes"
-          defaultValue={prefillAdditionalNotes}
+          defaultValue={defaultNotes ?? ''}
           rows={2}
           maxLength={4000}
-          placeholder="Any extra encouragement or context for the speaker…"
+          placeholder="Any extra context for the speaker (only you and the speaker can read this)…"
           className="wsc-textarea speech-edit-form__textarea"
         />
       </div>
@@ -153,9 +178,13 @@ export default function FeedbackForm({
           disabled={isPending}
           className="wsc-btn wsc-btn-primary wsc-btn-sm"
         >
-          {isPending ? 'Saving…' : 'Save Evaluation'}
+          {isPending ? 'Saving…' : 'Save Private Evaluation'}
         </button>
-        {saved && <span className="speech-feedback-form__saved">✓ Saved!</span>}
+        {saved && (
+          <span role="status" className="speech-feedback-form__saved">
+            ✓ Saved privately for speaker
+          </span>
+        )}
       </div>
     </form>
   )

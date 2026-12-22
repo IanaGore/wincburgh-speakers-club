@@ -2,7 +2,7 @@
 
 import { useOptimistic, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { PATHWAY_DEFINITIONS } from '@/lib/pathways'
+import { GENERAL_PATHWAY_CODE, GENERAL_PATHWAY_LABEL, getPathwayOptGroups } from '@/lib/pathways'
 import { deleteRoleFromForm, quickAssignMember, updateAssignment } from './actions'
 import RemoveRoleButton from './RemoveRoleButton'
 
@@ -209,19 +209,17 @@ export default function AssignmentRow({
                   onChange={(e) => setSpeechLevel(e.target.value)}
                 >
                   <option value="">Select Level (optional)...</option>
-                  <optgroup label="Foundation">
-                    {PATHWAY_DEFINITIONS.foundation.map((item) => (
-                      <option key={item.code} value={item.code}>
-                        {item.code} — {item.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label="Advanced">
-                    {PATHWAY_DEFINITIONS.advanced.map((item) => (
-                      <option key={item.code} value={item.code}>
-                        {item.code} — {item.name}
-                      </option>
-                    ))}
+                  {getPathwayOptGroups().map((group) => (
+                    <optgroup key={group.label} label={group.label}>
+                      {group.options.map((item) => (
+                        <option key={item.code} value={item.code}>
+                          {item.code} — {item.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                  <optgroup label="Other">
+                    <option value={GENERAL_PATHWAY_CODE}>{GENERAL_PATHWAY_LABEL}</option>
                   </optgroup>
                 </select>
               </div>

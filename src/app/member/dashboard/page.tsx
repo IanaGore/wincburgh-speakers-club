@@ -7,7 +7,7 @@ import EditSpeechForm from './EditSpeechForm'
 import DropRoleButton from './DropRoleButton'
 import DashboardGreeting from './DashboardGreeting'
 import { groupAssignments } from '@/lib/assignments'
-import { computePathwaySummary } from '@/lib/pathways'
+import { computePathwaySummary, computeTrackProgress } from '@/lib/pathways'
 import { extractMeetingDate, isSpeechRoleName } from '@/lib/speech-sync'
 import './dashboard.css'
 
@@ -126,8 +126,11 @@ export default async function MemberDashboard() {
       .from('speeches')
       .select(`
         id, title, pathway, speech_date, status, evaluation_outcome,
-        feedback_notes, evaluation_strengths, evaluated_at,
-        evaluator:profiles!speeches_evaluator_id_fkey(full_name)
+        applied_purpose, applied_objective, applied_audience_confirmed,
+        evaluated_at,
+        evaluator:profiles!speeches_evaluator_id_fkey(full_name),
+        speech_evaluations(strengths, improvements, additional_notes, evaluated_at, speaker_seen_at),
+        speech_audience_notes(id, speaker_seen_at)
       `)
       .eq('member_id', user.id)
       .order('speech_date', { ascending: false, nullsFirst: false })
@@ -177,24 +180,42 @@ export default async function MemberDashboard() {
     manualProgressRes.data ?? [],
     todayIso,
   )
-  const foundationDone = pathwaySummary.filter(
-    i => i.tier === 'foundation' && i.completed,
-  ).length
-  const advancedDone = pathwaySummary.filter(
-    i => i.tier === 'advanced' && i.completed,
-  ).length
-  const showingAdvanced = foundationDone >= 5
-  const activeTierDone = showingAdvanced ? advancedDone : foundationDone
-  const activeTierLabel = showingAdvanced
-    ? `Advanced Certificate: ${advancedDone}/5`
-    : `Foundation Certificate: ${foundationDone}/5`
+  const trackProgress = computeTrackProgress(pathwaySummary)
+  const activeTierDone = trackProgress.activeDone
+  const activeTierRequired = trackProgress.activeRequired
+  const activeTierLabel = trackProgress.allComplete
+    ? 'All 4 ASC pathways completed!'
+    : `${trackProgress.activeTierLabel}: ${trackProgress.activeDone}/${trackProgress.activeRequired}`
 
-  const latestEvaluated = mySpeeches.find(
-    s => Boolean(s.evaluation_strengths?.trim() || s.feedback_notes?.trim()),
-  )
+  function extractEval(rel: unknown): {
+    strengths?: string | null
+    improvements?: string | null
+    additional_notes?: string | null
+    speaker_seen_at?: string | null
+  } | null {
+    if (!rel) return null
+    if (Array.isArray(rel)) return (rel[0] as any) ?? null
+    if (typeof rel === 'object') return rel as any
+    return null
+  }
+
+  let unreadFeedbackCount = 0
+  for (const s of mySpeeches) {
+    const ev = extractEval(s.speech_evaluations)
+    if (ev && !ev.speaker_seen_at) unreadFeedbackCount += 1
+    const notes = Array.isArray(s.speech_audience_notes) ? s.speech_audience_notes : []
+    unreadFeedbackCount += notes.filter((n: { speaker_seen_at?: string | null }) => !n.speaker_seen_at).length
+  }
+
+  const latestEvaluated = mySpeeches.find(s => {
+    const ev = extractEval(s.speech_evaluations)
+    return Boolean(ev?.strengths?.trim() || ev?.additional_notes?.trim() || ev?.improvements?.trim())
+  })
+  const latestEval = latestEvaluated ? extractEval(latestEvaluated.speech_evaluations) : null
   const latestQuoteRaw =
-    latestEvaluated?.evaluation_strengths?.trim() ||
-    latestEvaluated?.feedback_notes?.trim() ||
+    latestEval?.strengths?.trim() ||
+    latestEval?.additional_notes?.trim() ||
+    latestEval?.improvements?.trim() ||
     ''
   const latestQuote =
     latestQuoteRaw.length > 180 ? `${latestQuoteRaw.slice(0, 177)}…` : latestQuoteRaw
@@ -333,7 +354,7 @@ export default async function MemberDashboard() {
               </div>
             </div>
             <div className="dash-progress-bar" style={{ marginTop: 20 }}>
-              {[...Array(5)].map((_, i) => (
+              {[...Array(activeTierRequired)].map((_, i) => (
                 <div
                   key={i}
                   className={`dash-progress-seg${i < activeTierDone ? ' dash-progress-seg--done' : i === activeTierDone ? ' dash-progress-seg--current' : ''}`}
@@ -343,6 +364,17 @@ export default async function MemberDashboard() {
             <p style={{ margin: 0, fontSize: 12, color: 'var(--ink-3)', fontFamily: 'var(--mono)' }}>
               {activeTierLabel}
             </p>
+            {unreadFeedbackCount > 0 && (
+              <div style={{ marginTop: 14 }}>
+                <Link
+                  href="/member/speeches?tab=speeches"
+                  className="wsc-tag wsc-tag-clay"
+                  style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', minHeight: 36, padding: '0 12px' }}
+                >
+                  {unreadFeedbackCount} new feedback {unreadFeedbackCount === 1 ? 'item' : 'items'} →
+                </Link>
+              </div>
+            )}
           </div>
 
           {/* Latest Feedback card */}
@@ -356,7 +388,7 @@ export default async function MemberDashboard() {
                     — {latestEvaluatorName} on &ldquo;{latestEvaluated.title}&rdquo;
                   </cite>
                   <div style={{ marginTop: 10 }}>
-                    <Link href="/member/speeches" style={{ fontSize: 12, color: 'var(--clay-deep)', fontWeight: 600 }}>
+                    <Link href="/member/speeches?tab=speeches" style={{ fontSize: 12, color: 'var(--clay-deep)', fontWeight: 600 }}>
                       View full evaluation →
                     </Link>
                   </div>

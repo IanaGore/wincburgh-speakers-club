@@ -3,15 +3,23 @@
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import {
+  APPLIED_CONFIRMATION_STATES,
+  APPLIED_PURPOSES,
   GENERAL_PATHWAY_CODE,
   GENERAL_PATHWAY_LABEL,
-  PATHWAY_DEFINITIONS,
+  getAppliedConfirmationLabel,
+  getAppliedPurposeLabel,
   getPathwayLabel,
+  getPathwayOptGroups,
+  getPathwayShortLabel,
+  isAppliedCode,
   normalizePathwayCode,
 } from '@/lib/pathways'
-import { savePrivateNotes, updateSpeech } from './actions'
+import { getVisibilityLabel } from '@/lib/speech-uploads'
+import { markFeedbackSeen, savePrivateNotes, updateSpeech } from './actions'
 import DeleteSpeechButton from './DeleteSpeechButton'
 import RemoveSessionSpeechButton from './RemoveSessionSpeechButton'
+import SpeechAttachmentsPanel from './SpeechAttachmentsPanel'
 import { fmtDate, type MeetingOption, type MemberOption, type SpeechItem } from './types'
 
 type SpeechCardProps = {
@@ -43,6 +51,7 @@ export default function SpeechCard({
   const router = useRouter()
   const [isEditing, setIsEditing] = useState(false)
   const [showNotes, setShowNotes] = useState(false)
+  const [showFiles, setShowFiles] = useState(false)
   const [isPending, startTransition] = useTransition()
   const [editError, setEditError] = useState<string | null>(null)
   const [notesError, setNotesError] = useState<string | null>(null)
@@ -52,6 +61,11 @@ export default function SpeechCard({
   const [title, setTitle] = useState(speech.title === 'Untitled Speech' ? '' : speech.title)
   const [speechDate, setSpeechDate] = useState(speech.speech_date ?? '')
   const [pathway, setPathway] = useState(speech.pathway ?? '')
+  const [appliedPurpose, setAppliedPurpose] = useState(speech.applied_purpose ?? '')
+  const [appliedObjective, setAppliedObjective] = useState(speech.applied_objective ?? '')
+  const [appliedConfirmed, setAppliedConfirmed] = useState(
+    speech.applied_audience_confirmed ?? 'pending',
+  )
   const [project, setProject] = useState(speech.project ?? '')
   const [targetLength, setTargetLength] = useState(speech.target_length ?? '6 - 8 minutes')
   const [actualLength, setActualLength] = useState(speech.actual_length ?? '')
@@ -65,14 +79,15 @@ export default function SpeechCard({
   const [prepNotes, setPrepNotes] = useState(speech.private_note?.prep_notes ?? '')
   const [reflectionNotes, setReflectionNotes] = useState(speech.private_note?.reflection_notes ?? '')
 
-  const hasEvaluation = Boolean(speech.evaluated_at || speech.feedback_notes?.trim())
+  const evalData = speech.evaluation
+  const hasEvaluation = Boolean(speech.evaluated_at || evalData)
   const isSessionLinked = Boolean(speech.meeting_assignment_id)
   const canDropSlot =
     isSessionLinked && (!speech.speech_date || speech.speech_date >= todayIso)
   const isUntitled = !speech.title.trim() || speech.title.trim() === 'Untitled Speech'
   const statusBadge = getStatusBadge(speech, todayIso)
+  const displayTitle = isUntitled ? 'Untitled speech' : speech.title
 
-  const normalizedPathway = normalizePathwayCode(speech.pathway)
   const isCustomLegacyPathway = Boolean(
     pathway &&
       pathway.toUpperCase() !== GENERAL_PATHWAY_CODE &&
@@ -85,10 +100,20 @@ export default function SpeechCard({
       speech.private_note?.reflection_notes?.trim(),
   )
 
+  const unreadEval = Boolean(evalData && !evalData.speaker_seen_at)
+  const unreadSlipsCount = speech.audience_notes.filter(n => !n.speaker_seen_at).length
+  const totalUnread = (unreadEval ? 1 : 0) + unreadSlipsCount
+  const attachmentCount = speech.attachments.length
+  const visibility = speech.material?.visibility ?? 'private'
+  const appliedPurposeLabel = getAppliedPurposeLabel(speech.applied_purpose)
+
   function openEdit() {
     setTitle(speech.title === 'Untitled Speech' ? '' : speech.title)
     setSpeechDate(speech.speech_date ?? '')
     setPathway(speech.pathway ?? '')
+    setAppliedPurpose(speech.applied_purpose ?? '')
+    setAppliedObjective(speech.applied_objective ?? '')
+    setAppliedConfirmed(speech.applied_audience_confirmed ?? 'pending')
     setProject(speech.project ?? '')
     setTargetLength(speech.target_length ?? '')
     setActualLength(speech.actual_length ?? '')
@@ -109,6 +134,9 @@ export default function SpeechCard({
     fd.set('title', title)
     fd.set('speech_date', speechDate)
     fd.set('pathway', pathway)
+    fd.set('applied_purpose', appliedPurpose)
+    fd.set('applied_objective', appliedObjective)
+    fd.set('applied_audience_confirmed', appliedConfirmed)
     fd.set('project', project)
     fd.set('target_length', targetLength)
     fd.set('actual_length', actualLength)
@@ -159,8 +187,18 @@ export default function SpeechCard({
     })
   }
 
+  function handleMarkRead() {
+    startTransition(async () => {
+      await markFeedbackSeen(speech.id)
+      router.refresh()
+    })
+  }
+
   return (
-    <article className="wsc-card speech-entry">
+    <article
+      id={`speech-${speech.id}`}
+      className={`wsc-card speech-entry${totalUnread > 0 ? ' speech-entry--unread' : ''}`}
+    >
       {isEditing ? (
         <form onSubmit={handleSaveEdit} className="speech-edit-form">
           <div className="speech-edit-form__header">
@@ -206,7 +244,7 @@ export default function SpeechCard({
 
             <div className="speech-edit-form__field">
               <label htmlFor={`edit-pathway-${speech.id}`} className="wsc-label">
-                ASC Level / Category
+                ASC Pathway / Level
               </label>
               <select
                 id={`edit-pathway-${speech.id}`}
@@ -215,20 +253,15 @@ export default function SpeechCard({
                 onChange={e => setPathway(e.target.value)}
               >
                 <option value="">Select ASC level…</option>
-                <optgroup label="Foundation">
-                  {PATHWAY_DEFINITIONS.foundation.map(item => (
-                    <option key={item.code} value={item.code}>
-                      {item.code} — {item.name}
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="Advanced (Certificate of Achievement)">
-                  {PATHWAY_DEFINITIONS.advanced.map(item => (
-                    <option key={item.code} value={item.code}>
-                      {item.code} — {item.name}
-                    </option>
-                  ))}
-                </optgroup>
+                {getPathwayOptGroups().map(group => (
+                  <optgroup key={group.label} label={group.label}>
+                    {group.options.map(item => (
+                      <option key={item.code} value={item.code}>
+                        {item.code} — {item.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
                 <optgroup label="Other">
                   <option value={GENERAL_PATHWAY_CODE}>{GENERAL_PATHWAY_LABEL}</option>
                   {isCustomLegacyPathway && <option value={pathway}>{pathway}</option>}
@@ -236,9 +269,68 @@ export default function SpeechCard({
               </select>
             </div>
 
+            {isAppliedCode(pathway) && (
+              <div className="applied-fields-box speech-edit-form__field--full">
+                <p className="applied-fields-box__title">Applied Public Speaking details</p>
+                <div className="speech-edit-form__grid">
+                  <div className="speech-edit-form__field">
+                    <label htmlFor={`edit-purpose-${speech.id}`} className="wsc-label">
+                      Speech Purpose
+                    </label>
+                    <select
+                      id={`edit-purpose-${speech.id}`}
+                      className="wsc-input"
+                      value={appliedPurpose}
+                      onChange={e => setAppliedPurpose(e.target.value)}
+                    >
+                      <option value="">Choose purpose…</option>
+                      {APPLIED_PURPOSES.map(p => (
+                        <option key={p.value} value={p.value}>
+                          {p.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="speech-edit-form__field">
+                    <label htmlFor={`edit-confirmed-${speech.id}`} className="wsc-label">
+                      Audience Confirmation
+                    </label>
+                    <select
+                      id={`edit-confirmed-${speech.id}`}
+                      className="wsc-input"
+                      value={appliedConfirmed}
+                      onChange={e => setAppliedConfirmed(e.target.value)}
+                    >
+                      {APPLIED_CONFIRMATION_STATES.map(s => (
+                        <option key={s.value} value={s.value}>
+                          {s.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="speech-edit-form__field speech-edit-form__field--full">
+                    <label htmlFor={`edit-objective-${speech.id}`} className="wsc-label">
+                      Measurable Objective
+                    </label>
+                    <input
+                      id={`edit-objective-${speech.id}`}
+                      type="text"
+                      maxLength={500}
+                      className="wsc-input"
+                      placeholder="What should the audience think, feel, or do?"
+                      value={appliedObjective}
+                      onChange={e => setAppliedObjective(e.target.value)}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
             <div className="speech-edit-form__field">
               <label htmlFor={`edit-target-${speech.id}`} className="wsc-label">
-                Estimated / Target Length
+                Planned Length
               </label>
               <input
                 id={`edit-target-${speech.id}`}
@@ -319,7 +411,7 @@ export default function SpeechCard({
             {!isSessionLinked && (
               <div className="speech-edit-form__field speech-edit-form__field--full">
                 <label htmlFor={`edit-meeting-${speech.id}`} className="wsc-label">
-                  Linked Club Session (Optional)
+                  Linked Club Meeting (Optional)
                 </label>
                 <select
                   id={`edit-meeting-${speech.id}`}
@@ -340,13 +432,13 @@ export default function SpeechCard({
 
             <div className="speech-edit-form__field speech-edit-form__field--full">
               <label htmlFor={`edit-chair-${speech.id}`} className="wsc-label">
-                Speech Aim / Intro Note for Chair
+                Short Intro / Aim for the Chairperson
               </label>
               <textarea
                 id={`edit-chair-${speech.id}`}
                 rows={2}
                 maxLength={500}
-                placeholder="Brief aim or introduction note the Chair can read when introducing you…"
+                placeholder="One or two sentences the Chairperson can read when introducing you…"
                 className="wsc-textarea speech-edit-form__textarea"
                 value={chairIntro}
                 onChange={e => setChairIntro(e.target.value)}
@@ -401,26 +493,41 @@ export default function SpeechCard({
                 <span className={statusBadge.className}>{statusBadge.label}</span>
                 {speech.pathway && (
                   <span className="wsc-tag wsc-tag-gold">
-                    {normalizedPathway
-                      ? normalizedPathway
-                      : speech.pathway.toUpperCase() === GENERAL_PATHWAY_CODE
-                        ? 'General'
-                        : speech.pathway}
+                    {getPathwayShortLabel(speech.pathway)}
                   </span>
                 )}
                 {speech.session_role_name && (
                   <span className="wsc-tag">{speech.session_role_name}</span>
                 )}
+                {appliedPurposeLabel && (
+                  <span className="wsc-tag wsc-tag-clay">{appliedPurposeLabel}</span>
+                )}
+                {isAppliedCode(speech.pathway) && speech.applied_audience_confirmed && (
+                  <span
+                    className={`wsc-tag ${
+                      speech.applied_audience_confirmed === 'confirmed'
+                        ? 'wsc-tag-sage'
+                        : 'wsc-tag-gold'
+                    }`}
+                  >
+                    {getAppliedConfirmationLabel(speech.applied_audience_confirmed)}
+                  </span>
+                )}
+                {totalUnread > 0 && (
+                  <span className="wsc-tag wsc-tag-clay">
+                    {totalUnread} new feedback
+                  </span>
+                )}
               </div>
 
               <h3 className={`speech-card__title${isUntitled ? ' speech-card__title--untitled' : ''}`}>
-                {isUntitled ? 'Untitled speech — click Edit to add details' : speech.title}
+                {isUntitled ? 'Untitled speech — tap Edit to add details' : speech.title}
               </h3>
 
               <div className="speech-card__meta">
                 <span>{fmtDate(speech.speech_date)}</span>
-                {speech.target_length && <span>· Target: {speech.target_length}</span>}
-                {speech.actual_length && <span>· Actual: {speech.actual_length}</span>}
+                {speech.target_length && <span> · Planned: {speech.target_length}</span>}
+                {speech.actual_length && <span> · Actual: {speech.actual_length}</span>}
               </div>
             </div>
 
@@ -428,16 +535,34 @@ export default function SpeechCard({
               <button
                 type="button"
                 onClick={openEdit}
+                aria-label={`Edit speech: ${displayTitle}`}
                 className="wsc-btn wsc-btn-sm wsc-btn-ghost"
               >
                 Edit
               </button>
               <button
                 type="button"
+                aria-expanded={showFiles}
+                onClick={() => setShowFiles(f => !f)}
+                className={`wsc-btn wsc-btn-sm wsc-btn-ghost${showFiles ? ' speech-btn--active' : ''}`}
+              >
+                {showFiles
+                  ? 'Hide Uploads'
+                  : attachmentCount > 0 || speech.material?.external_url || speech.material?.script_text
+                    ? `Uploads (${attachmentCount || 1})`
+                    : 'Uploads & Slips'}
+              </button>
+              <button
+                type="button"
+                aria-expanded={showNotes}
                 onClick={() => setShowNotes(s => !s)}
                 className={`wsc-btn wsc-btn-sm wsc-btn-ghost${showNotes ? ' speech-btn--active' : ''}`}
               >
-                {showNotes ? 'Hide Notes' : hasSavedPrivateNotes ? '🔒 Prep & Reflection' : 'Prep Notes'}
+                {showNotes
+                  ? 'Hide Notes'
+                  : hasSavedPrivateNotes
+                    ? 'Private Notes'
+                    : 'Prep Notes'}
               </button>
               {canDropSlot && speech.meeting_assignment_id && (
                 <RemoveSessionSpeechButton assignmentId={speech.meeting_assignment_id} />
@@ -448,14 +573,22 @@ export default function SpeechCard({
 
           <div className="speech-card__details">
             <span>
-              <strong>ASC Level:</strong> {getPathwayLabel(speech.pathway)}
+              <strong>Pathway:</strong> {getPathwayLabel(speech.pathway)}
             </span>
             <span>
               <strong>Evaluator:</strong> {speech.evaluator_name || 'Unassigned'}
             </span>
+            <span>
+              <strong>Files sharing:</strong> {getVisibilityLabel(visibility)}
+            </span>
+            {speech.applied_objective && (
+              <span>
+                <strong>Objective:</strong> {speech.applied_objective}
+              </span>
+            )}
             {speech.chair_intro && (
               <span>
-                <strong>Chair Intro / Aim:</strong> {speech.chair_intro}
+                <strong>Intro for Chair:</strong> {speech.chair_intro}
               </span>
             )}
             {speech.project && (
@@ -465,83 +598,107 @@ export default function SpeechCard({
             )}
             {speech.private_note?.focus_goal && (
               <span className="speech-card__focus-pill">
-                🔒 Focus goal: {speech.private_note.focus_goal}
+                Private goal: {speech.private_note.focus_goal}
               </span>
             )}
           </div>
 
-          {/* Evaluator feedback (structured E.E.C. or legacy notes) */}
-          {(speech.evaluation_strengths ||
-            speech.evaluation_improvements ||
-            speech.evaluation_next_focus ||
-            speech.feedback_notes) && (
+          {/* Evaluator feedback (isolated in speech_evaluations — strictly private to speaker + evaluator) */}
+          {evalData && (
             <div className="speech-card__feedback">
               <div className="speech-card__feedback-header">
                 <h4 className="speech-card__feedback-heading">
                   Evaluator Feedback
                   {speech.evaluator_name ? ` — ${speech.evaluator_name}` : ''}
                 </h4>
-                {speech.evaluation_outcome && (
-                  <span
-                    className={`wsc-tag ${
-                      speech.evaluation_outcome === 'passed' ? 'wsc-tag-sage' : 'wsc-tag-gold'
-                    }`}
-                  >
-                    {speech.evaluation_outcome === 'passed' ? 'Passed' : 'Try again'}
-                  </span>
-                )}
+                <div className="speech-card__feedback-badges">
+                  <span className="wsc-tag wsc-tag-privacy">Private to you</span>
+                  {evalData.outcome && (
+                    <span
+                      className={`wsc-tag ${
+                        evalData.outcome === 'passed' ? 'wsc-tag-sage' : 'wsc-tag-gold'
+                      }`}
+                    >
+                      {evalData.outcome === 'passed' ? 'Passed' : 'Try again'}
+                    </span>
+                  )}
+                  {totalUnread > 0 && (
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={handleMarkRead}
+                      className="wsc-btn wsc-btn-sm wsc-btn-ghost"
+                    >
+                      Mark as read
+                    </button>
+                  )}
+                </div>
               </div>
 
-              {speech.evaluation_strengths ||
-              speech.evaluation_improvements ||
-              speech.evaluation_next_focus ? (
-                <div className="speech-card__eec">
-                  {speech.evaluation_strengths && (
-                    <div>
-                      <strong>Strengths (Continue):</strong>
-                      <p className="speech-card__feedback-body">{speech.evaluation_strengths}</p>
-                    </div>
-                  )}
-                  {speech.evaluation_improvements && (
-                    <div>
-                      <strong>Improvements (Change):</strong>
-                      <p className="speech-card__feedback-body">
-                        {speech.evaluation_improvements}
-                      </p>
-                    </div>
-                  )}
-                  {speech.evaluation_next_focus && (
-                    <div>
-                      <strong>Next-Level Focus:</strong>
-                      <p className="speech-card__feedback-body">{speech.evaluation_next_focus}</p>
-                    </div>
-                  )}
-                  {speech.feedback_notes &&
-                    !speech.feedback_notes.startsWith('Strengths (Continue):') && (
-                      <div>
-                        <strong>Additional Notes:</strong>
-                        <p className="speech-card__feedback-body">{speech.feedback_notes}</p>
-                      </div>
-                    )}
-                </div>
-              ) : (
-                <p className="speech-card__feedback-body">{speech.feedback_notes}</p>
-              )}
+              <div className="speech-card__eec">
+                {evalData.strengths && (
+                  <div>
+                    <strong>What worked well (Continue):</strong>
+                    <p className="speech-card__feedback-body">{evalData.strengths}</p>
+                  </div>
+                )}
+                {evalData.improvements && (
+                  <div>
+                    <strong>Suggestions to try next (Change):</strong>
+                    <p className="speech-card__feedback-body">{evalData.improvements}</p>
+                  </div>
+                )}
+                {evalData.next_focus && (
+                  <div>
+                    <strong>Next-speech focus:</strong>
+                    <p className="speech-card__feedback-body">{evalData.next_focus}</p>
+                  </div>
+                )}
+                {evalData.additional_notes && (
+                  <div>
+                    <strong>Additional notes:</strong>
+                    <p className="speech-card__feedback-body">{evalData.additional_notes}</p>
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
-          {/* Audience mini-feedback slips */}
+          {/* Audience encouragement notes (strictly speaker-private) */}
           {speech.audience_notes.length > 0 && (
             <div className="speech-card__audience">
-              <h4 className="speech-card__feedback-heading">
-                Audience Feedback Slips ({speech.audience_notes.length})
-              </h4>
+              <div className="speech-card__feedback-header">
+                <h4 className="speech-card__feedback-heading">
+                  Notes from Fellow Members ({speech.audience_notes.length})
+                </h4>
+                <div className="speech-card__feedback-badges">
+                  <span className="wsc-tag wsc-tag-privacy">Private to you</span>
+                  {!evalData && unreadSlipsCount > 0 && (
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={handleMarkRead}
+                      className="wsc-btn wsc-btn-sm wsc-btn-ghost"
+                    >
+                      Mark as read
+                    </button>
+                  )}
+                </div>
+              </div>
               <ul className="speech-audience-list">
                 {speech.audience_notes.map(item => (
                   <li key={item.id} className="speech-audience-list__item">
-                    <p className="speech-audience-list__note">&ldquo;{item.note}&rdquo;</p>
+                    <p className="speech-audience-list__note">
+                      <strong>What worked well:</strong> &ldquo;{item.note}&rdquo;
+                    </p>
+                    {item.suggestion && (
+                      <p className="speech-audience-list__suggestion">
+                        <strong>One suggestion:</strong> {item.suggestion}
+                      </p>
+                    )}
                     <span className="speech-audience-list__meta">
                       — {item.author_name} · {fmtDate(item.created_at)}
+                      {!item.speaker_seen_at ? ' · New' : ''}
                     </span>
                   </li>
                 ))}
@@ -549,23 +706,32 @@ export default function SpeechCard({
             </div>
           )}
 
+          {/* Collapsible speech uploads, sharing controls & handwritten slip upload */}
+          {showFiles && (
+            <SpeechAttachmentsPanel
+              speechId={speech.id}
+              material={speech.material}
+              attachments={speech.attachments}
+            />
+          )}
+
           {/* Collapsible private prep & reflection drawer */}
           {showNotes && (
             <form onSubmit={handleSaveNotes} className="speech-private-drawer">
               <div className="speech-private-drawer__banner">
-                🔒 <strong>Private to you only</strong> — evaluators, members, and admins cannot
-                see these notes.
+                <strong>Private to you only</strong> — evaluators, other members, and admins cannot
+                read these rehearsal notes.
               </div>
 
               <div className="speech-edit-form__field">
                 <label htmlFor={`focus-goal-${speech.id}`} className="wsc-label">
-                  Single Focus Goal
+                  One Practice Goal for This Speech
                 </label>
                 <input
                   id={`focus-goal-${speech.id}`}
                   type="text"
                   maxLength={200}
-                  placeholder="e.g. Hold 2-second pauses, speak without notes"
+                  placeholder="e.g. Hold a 2-second pause after key lines"
                   className="wsc-input"
                   value={focusGoal}
                   onChange={e => setFocusGoal(e.target.value)}
@@ -574,13 +740,13 @@ export default function SpeechCard({
 
               <div className="speech-edit-form__field">
                 <label htmlFor={`prep-notes-${speech.id}`} className="wsc-label">
-                  Prep &amp; Rehearsal Notes
+                  Preparation &amp; Rehearsal Notes
                 </label>
                 <textarea
                   id={`prep-notes-${speech.id}`}
                   rows={3}
                   maxLength={4000}
-                  placeholder="Key points, opening hook, stage movement reminders…"
+                  placeholder="Key points, opening line, movement reminders…"
                   className="wsc-textarea speech-edit-form__textarea"
                   value={prepNotes}
                   onChange={e => setPrepNotes(e.target.value)}
@@ -589,13 +755,13 @@ export default function SpeechCard({
 
               <div className="speech-edit-form__field">
                 <label htmlFor={`reflection-notes-${speech.id}`} className="wsc-label">
-                  Post-Speech Reflection
+                  How Did It Go? (Your Reflection)
                 </label>
                 <textarea
                   id={`reflection-notes-${speech.id}`}
                   rows={3}
                   maxLength={4000}
-                  placeholder="How did it feel? What will you keep or change next time?"
+                  placeholder="How did it feel? What would you keep or change next time?"
                   className="wsc-textarea speech-edit-form__textarea"
                   value={reflectionNotes}
                   onChange={e => setReflectionNotes(e.target.value)}
@@ -617,7 +783,9 @@ export default function SpeechCard({
                   {isPending ? 'Saving…' : 'Save Private Notes'}
                 </button>
                 {notesSaved && (
-                  <span className="speech-feedback-form__saved">✓ Saved privately</span>
+                  <span role="status" className="speech-feedback-form__saved">
+                    ✓ Saved privately
+                  </span>
                 )}
               </div>
             </form>
