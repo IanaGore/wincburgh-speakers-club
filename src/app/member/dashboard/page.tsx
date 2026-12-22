@@ -7,6 +7,7 @@ import EditSpeechForm from './EditSpeechForm'
 import DropRoleButton from './DropRoleButton'
 import DashboardGreeting from './DashboardGreeting'
 import UnavailabilityButton from './UnavailabilityButton'
+import GuideWelcomeCard from './GuideWelcomeCard'
 import { groupAssignments } from '@/lib/assignments'
 import { computePathwaySummary, computeTrackProgress } from '@/lib/pathways'
 import {
@@ -375,6 +376,8 @@ export default async function MemberDashboard() {
           </p>
         </div>
       )}
+
+      <GuideWelcomeCard />
 
       <div className="dashboard-grid">
         {/* Main column */}

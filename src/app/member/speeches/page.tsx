@@ -391,7 +391,15 @@ export default async function SpeechesPage({
           <EyebrowLabel>Member</EyebrowLabel>
           <h1>Speech Tracker</h1>
         </div>
-        <NotificationToggle initialEnabled={notifyEnabled} />
+        <div className="speeches-header__actions">
+          <Link
+            href="/member/resources/guide?chapter=03-asc-pathways-and-logging-speeches"
+            className="speeches-help-link"
+          >
+            ? Video guide
+          </Link>
+          <NotificationToggle initialEnabled={notifyEnabled} />
+        </div>
       </header>
 
       {/* Top confirmation / error alert if redirected from form submission */}

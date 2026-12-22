@@ -74,3 +74,7 @@ infra/terraform.tfstate.backup
 
 # Supabase temp files
 /supabase/.temp/
+
+# Local video guide exports and isolated Python TTS venv
+/exports/video-guide/
+/.venv-video-guide/
