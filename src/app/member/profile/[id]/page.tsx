@@ -30,7 +30,7 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
     .from('speeches')
     .select(`
       id, title, pathway, speech_date, target_length, actual_length,
-      status, evaluation_outcome, feedback_notes, evaluation_strengths,
+      status, evaluation_outcome,
       evaluator:profiles!speeches_evaluator_id_fkey(full_name)
     `)
     .eq('member_id', profileId)
@@ -91,7 +91,6 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
                 const evaluatorName = Array.isArray(speech.evaluator)
                   ? speech.evaluator[0]?.full_name
                   : speech.evaluator?.full_name
-                const evalSummary = speech.evaluation_strengths || speech.feedback_notes
                 return (
                   <div key={speech.id} style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', padding: '1.2rem', borderRadius: '12px', background: 'rgba(0,0,0,0.2)', border: '1px solid var(--card-border)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
@@ -133,11 +132,6 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
                         )}
                       </div>
                     </div>
-                    {evalSummary && (
-                      <p style={{ margin: '0.35rem 0 0', fontSize: '0.86rem', color: '#cbd5e1', borderLeft: '2px solid var(--primary)', paddingLeft: '0.75rem' }}>
-                        {evalSummary.length > 220 ? `${evalSummary.slice(0, 217)}…` : evalSummary}
-                      </p>
-                    )}
                   </div>
                 )
               })}

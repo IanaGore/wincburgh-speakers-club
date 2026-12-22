@@ -20,8 +20,9 @@ export default async function ProfilePage() {
     .from('speeches')
     .select(`
       id, title, pathway, speech_date, target_length, actual_length,
-      status, evaluation_outcome, feedback_notes, evaluation_strengths,
-      evaluator:profiles!speeches_evaluator_id_fkey(full_name)
+      status, evaluation_outcome,
+      evaluator:profiles!speeches_evaluator_id_fkey(full_name),
+      speech_evaluations(strengths, additional_notes)
     `)
     .eq('member_id', user.id)
     .order('speech_date', { ascending: false, nullsFirst: false })
@@ -124,6 +125,19 @@ export default async function ProfilePage() {
               <p style={{ fontSize: "0.8rem", color: "#64748b", margin: 0, marginTop: "0.5rem" }}>Club positions are assigned by administrators.</p>
             </div>
 
+            <div style={{ display: "flex", alignItems: "flex-start", gap: "0.75rem" }}>
+              <input
+                id="notify_speech_feedback"
+                name="notify_speech_feedback"
+                type="checkbox"
+                defaultChecked={profile?.notify_speech_feedback !== false}
+                style={{ width: "20px", height: "20px", marginTop: "2px", accentColor: "var(--clay)" }}
+              />
+              <label htmlFor="notify_speech_feedback" style={{ fontSize: "0.9rem", color: "#cbd5e1", lineHeight: 1.4 }}>
+                Email me when an evaluator or club member leaves feedback on one of my speeches.
+              </label>
+            </div>
+
             <button type="submit" className="btn-primary" style={{ marginTop: "1rem" }}>Save Profile Details</button>
           </form>
         </div>
@@ -149,7 +163,10 @@ export default async function ProfilePage() {
                 const evaluatorName = Array.isArray(speech.evaluator)
                   ? speech.evaluator[0]?.full_name
                   : speech.evaluator?.full_name
-                const evalSummary = speech.evaluation_strengths || speech.feedback_notes
+                const evalRow = Array.isArray(speech.speech_evaluations)
+                  ? speech.speech_evaluations[0]
+                  : speech.speech_evaluations
+                const evalSummary = evalRow?.strengths || evalRow?.additional_notes
                 return (
                   <div key={speech.id} style={{ display: "flex", flexDirection: "column", gap: "0.5rem", padding: "1.2rem", borderRadius: "12px", background: "rgba(0,0,0,0.2)", border: "1px solid var(--card-border)" }}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "1rem" }}>

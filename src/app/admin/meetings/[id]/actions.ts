@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/utils/supabase/server'
 import { checkAdmin } from '@/utils/supabase/auth-helpers'
-import { VALID_PATHWAY_CODES } from '@/lib/pathways'
+import { GENERAL_PATHWAY_CODE, VALID_PATHWAY_CODES } from '@/lib/pathways'
 import {
   isSpeechRoleName,
   syncAssignmentToSpeech,
@@ -149,6 +149,7 @@ export async function updateAssignment(formData: FormData): Promise<ActionResult
   const normalizedLevel = speechLevel.toUpperCase()
   if (
     normalizedLevel &&
+    normalizedLevel !== GENERAL_PATHWAY_CODE &&
     !(VALID_PATHWAY_CODES as readonly string[]).includes(normalizedLevel)
   ) {
     return { error: 'Invalid speech level.' }

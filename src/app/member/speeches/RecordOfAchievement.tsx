@@ -1,13 +1,21 @@
 'use client'
 
 import { useState } from 'react'
-import { getPathwayLabel, type PathwaySummaryItem } from '@/lib/pathways'
+import {
+  TIER_LABELS,
+  getAppliedConfirmationLabel,
+  getAppliedPurposeLabel,
+  getPathwayLabel,
+  type PathwaySummaryItem,
+  type TrackProgressSummary,
+} from '@/lib/pathways'
 import { fmtShortDate, type RoleHistoryItem, type SpeechItem } from './types'
 
 type RecordOfAchievementProps = {
   memberName: string
   speeches: SpeechItem[]
   pathwaySummary: PathwaySummaryItem[]
+  trackProgress: TrackProgressSummary
   roleHistory: RoleHistoryItem[]
   todayIso: string
 }
@@ -34,6 +42,7 @@ export default function RecordOfAchievement({
   memberName,
   speeches,
   pathwaySummary,
+  trackProgress,
   roleHistory,
   todayIso,
 }: RecordOfAchievementProps) {
@@ -51,27 +60,74 @@ export default function RecordOfAchievement({
     roleCounts.set(category, (roleCounts.get(category) ?? 0) + 1)
   }
 
+  const foundation = pathwaySummary.filter(i => i.tier === 'foundation')
+  const advanced = pathwaySummary.filter(i => i.tier === 'advanced')
+  const diplomaMandatory = pathwaySummary.filter(
+    i => i.tier === 'diploma' && i.diplomaGroup === 'mandatory',
+  )
+  const diplomaOptional = pathwaySummary.filter(
+    i => i.tier === 'diploma' && i.diplomaGroup === 'optional',
+  )
+  const applied = pathwaySummary.filter(i => i.tier === 'applied')
+
   return (
     <>
-      <section className="speeches-section no-print">
+      <section className="speeches-section no-print" aria-labelledby="record-heading">
         <div className="roa-header">
           <div>
-            <h2>Record of Achievement &amp; Role History</h2>
+            <h2 id="record-heading">Record of Achievement &amp; Role History</h2>
             <p className="speeches-section__hint" style={{ marginBottom: 0 }}>
-              Printable ASC log of your completed speeches, pathway levels, and meeting roles
-              (excludes private notes).
+              Printable ASC log of your completed speeches, Diploma and Applied Speaking progress,
+              and meeting roles. Private rehearsal notes and private file uploads are never
+              included.
             </p>
           </div>
           <button
             type="button"
             onClick={() => window.print()}
-            className="wsc-btn wsc-btn-sm wsc-btn-ghost-light"
+            className="wsc-btn wsc-btn-sm wsc-btn-primary"
           >
             Print Record of Achievement
           </button>
         </div>
 
-        <div className="wsc-card roa-card" style={{ marginTop: '1rem' }}>
+        {/* 4-Track Progress Summary Grid */}
+        <div className="roa-tracks-grid">
+          <div className="wsc-card roa-track-card">
+            <span className="roa-track-card__label">{TIER_LABELS.foundation}</span>
+            <strong className="roa-track-card__num">
+              {trackProgress.foundation.done} / {trackProgress.foundation.required}
+            </strong>
+            <span className="roa-track-card__meta">F1–F5</span>
+          </div>
+          <div className="wsc-card roa-track-card">
+            <span className="roa-track-card__label">{TIER_LABELS.advanced}</span>
+            <strong className="roa-track-card__num">
+              {trackProgress.advanced.done} / {trackProgress.advanced.required}
+            </strong>
+            <span className="roa-track-card__meta">A1–A5</span>
+          </div>
+          <div className="wsc-card roa-track-card">
+            <span className="roa-track-card__label">{TIER_LABELS.diploma}</span>
+            <strong className="roa-track-card__num">
+              {trackProgress.diploma.done} / {trackProgress.diploma.required}
+            </strong>
+            <span className="roa-track-card__meta">
+              {trackProgress.diploma.mandatoryDone}/3 mandatory ·{' '}
+              {Math.min(trackProgress.diploma.optionalDone, 2)}/2 optional
+            </span>
+          </div>
+          <div className="wsc-card roa-track-card">
+            <span className="roa-track-card__label">{TIER_LABELS.applied}</span>
+            <strong className="roa-track-card__num">
+              {trackProgress.applied.done} / {trackProgress.applied.required}
+            </strong>
+            <span className="roa-track-card__meta">AP1–AP6</span>
+          </div>
+        </div>
+
+        <div className="wsc-card roa-card">
+          <h3 className="roa-card__subheading">Meeting Role Counts</h3>
           <div className="roa-counts">
             {Array.from(roleCounts.entries()).length > 0 ? (
               Array.from(roleCounts.entries()).map(([category, count]) => (
@@ -91,6 +147,7 @@ export default function RecordOfAchievement({
             <div className="roa-roles-toggle">
               <button
                 type="button"
+                aria-expanded={showAllRoles}
                 onClick={() => setShowAllRoles(s => !s)}
                 className="wsc-btn wsc-btn-sm wsc-btn-ghost"
               >
@@ -131,27 +188,123 @@ export default function RecordOfAchievement({
           </p>
         </header>
 
-        <h2>ASC Pathway Milestones</h2>
+        <h2>Foundation Certificate ({trackProgress.foundation.done} / 5)</h2>
         <table className="roa-print__table">
           <thead>
             <tr>
-              <th>Code</th>
-              <th>Assignment</th>
-              <th>Status</th>
-              <th>Completed Date</th>
-              <th>Speech Title</th>
-              <th>Attempts</th>
+              <th scope="col">Code</th>
+              <th scope="col">Assignment</th>
+              <th scope="col">Status</th>
+              <th scope="col">Completed</th>
+              <th scope="col">Speech Title</th>
             </tr>
           </thead>
           <tbody>
-            {pathwaySummary.map(item => (
+            {foundation.map(item => (
               <tr key={item.code}>
                 <td>{item.code}</td>
                 <td>{item.name}</td>
-                <td>{item.completed ? 'Completed' : item.latestOutcome === 'retry' ? 'Retry' : 'Pending'}</td>
+                <td>{item.completed ? 'Completed' : 'Pending'}</td>
+                <td>{item.completedAt ? fmtShortDate(item.completedAt) : '—'}</td>
+                <td>{item.primaryTitle ?? '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <h2>ASC Certificate of Achievement ({trackProgress.advanced.done} / 5)</h2>
+        <table className="roa-print__table">
+          <thead>
+            <tr>
+              <th scope="col">Code</th>
+              <th scope="col">Assignment</th>
+              <th scope="col">Status</th>
+              <th scope="col">Completed</th>
+              <th scope="col">Speech Title</th>
+              <th scope="col">Attempts</th>
+            </tr>
+          </thead>
+          <tbody>
+            {advanced.map(item => (
+              <tr key={item.code}>
+                <td>{item.code}</td>
+                <td>{item.name}</td>
+                <td>
+                  {item.completed
+                    ? 'Passed'
+                    : item.latestOutcome === 'retry'
+                      ? 'Try again'
+                      : 'Pending'}
+                </td>
                 <td>{item.completedAt ? fmtShortDate(item.completedAt) : '—'}</td>
                 <td>{item.primaryTitle ?? '—'}</td>
                 <td>{item.attemptCount}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <h2>
+          Diploma in Public Speaking ({trackProgress.diploma.done} / 5 —{' '}
+          {trackProgress.diploma.mandatoryDone}/3 mandatory,{' '}
+          {Math.min(trackProgress.diploma.optionalDone, 2)}/2 optional)
+        </h2>
+        <table className="roa-print__table">
+          <thead>
+            <tr>
+              <th scope="col">Code</th>
+              <th scope="col">Type</th>
+              <th scope="col">Assignment</th>
+              <th scope="col">Status</th>
+              <th scope="col">Completed</th>
+              <th scope="col">Speech Title</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[...diplomaMandatory, ...diplomaOptional].map(item => (
+              <tr key={item.code}>
+                <td>{item.code}</td>
+                <td>{item.diplomaGroup === 'mandatory' ? 'Mandatory' : 'Optional'}</td>
+                <td>{item.name}</td>
+                <td>
+                  {item.completed
+                    ? 'Passed'
+                    : item.latestOutcome === 'retry'
+                      ? 'Try again'
+                      : 'Pending'}
+                </td>
+                <td>{item.completedAt ? fmtShortDate(item.completedAt) : '—'}</td>
+                <td>{item.primaryTitle ?? '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <h2>Certificate in Applied Public Speaking ({trackProgress.applied.done} / 6)</h2>
+        <table className="roa-print__table">
+          <thead>
+            <tr>
+              <th scope="col">Code</th>
+              <th scope="col">Purpose</th>
+              <th scope="col">Audience Confirmation</th>
+              <th scope="col">Completed</th>
+              <th scope="col">Speech Title</th>
+            </tr>
+          </thead>
+          <tbody>
+            {applied.map(item => (
+              <tr key={item.code}>
+                <td>{item.code}</td>
+                <td>{getAppliedPurposeLabel(item.primaryPurpose) ?? '—'}</td>
+                <td>
+                  {item.primaryConfirmation
+                    ? getAppliedConfirmationLabel(item.primaryConfirmation)
+                    : item.completed
+                      ? 'Confirmed'
+                      : 'Pending'}
+                </td>
+                <td>{item.completedAt ? fmtShortDate(item.completedAt) : '—'}</td>
+                <td>{item.primaryTitle ?? '—'}</td>
               </tr>
             ))}
           </tbody>
@@ -164,12 +317,12 @@ export default function RecordOfAchievement({
           <table className="roa-print__table">
             <thead>
               <tr>
-                <th>Date</th>
-                <th>Level</th>
-                <th>Title</th>
-                <th>Timing</th>
-                <th>Evaluator</th>
-                <th>Status</th>
+                <th scope="col">Date</th>
+                <th scope="col">Level</th>
+                <th scope="col">Title</th>
+                <th scope="col">Timing</th>
+                <th scope="col">Evaluator</th>
+                <th scope="col">Status</th>
               </tr>
             </thead>
             <tbody>
@@ -194,9 +347,9 @@ export default function RecordOfAchievement({
           <table className="roa-print__table">
             <thead>
               <tr>
-                <th>Date</th>
-                <th>Role</th>
-                <th>Meeting Theme</th>
+                <th scope="col">Date</th>
+                <th scope="col">Role</th>
+                <th scope="col">Meeting Theme</th>
               </tr>
             </thead>
             <tbody>

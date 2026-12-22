@@ -13,6 +13,7 @@ export async function updateProfile(formData: FormData) {
   const raw_avatar_url = (formData.get('avatar_url') as string | null) ?? ''
   const contact_email = formData.get('contact_email') as string
   const phone = formData.get('phone') as string
+  const notify_speech_feedback = formData.get('notify_speech_feedback') === 'on'
 
   // Only allow https:// URLs to prevent CSS/JS injection via the background-image property
   let avatar_url: string | null = null
@@ -32,7 +33,8 @@ export async function updateProfile(formData: FormData) {
       full_name,
       avatar_url,
       contact_email,
-      phone
+      phone,
+      notify_speech_feedback,
     })
     .eq('id', user.id)
 

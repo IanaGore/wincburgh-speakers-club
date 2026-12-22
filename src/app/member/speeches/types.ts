@@ -1,3 +1,5 @@
+import type { AttachmentKind, MaterialVisibility } from '@/lib/speech-uploads'
+
 export function fmtDate(dateStr: string | null | undefined): string {
   if (!dateStr) return 'No date'
   const iso = dateStr.includes('T') ? dateStr : `${dateStr}T00:00:00Z`
@@ -43,13 +45,46 @@ export type PrivateNoteItem = {
   updated_at?: string | null
 }
 
+export type SpeechEvaluationItem = {
+  speech_id: string
+  evaluator_id: string | null
+  strengths: string | null
+  improvements: string | null
+  next_focus: string | null
+  additional_notes: string | null
+  outcome: string | null
+  evaluated_at: string
+  speaker_seen_at: string | null
+}
+
+export type SpeechMaterialItem = {
+  speech_id: string
+  visibility: MaterialVisibility
+  script_text: string | null
+  external_url: string | null
+  external_label: string | null
+  updated_at?: string | null
+}
+
+export type SpeechAttachmentItem = {
+  id: string
+  speech_id: string
+  kind: AttachmentKind
+  file_name: string
+  mime_type: string
+  size_bytes: number
+  created_at: string
+}
+
 export type AudienceNoteItem = {
   id: string
   speech_id: string
   note: string
+  suggestion: string | null
   is_anonymous: boolean
   author_name: string
   is_mine: boolean
+  speaker_seen_at: string | null
   created_at: string
 }
 
@@ -65,16 +100,18 @@ export type SpeechItem = {
   target_length: string | null
   actual_length: string | null
   chair_intro: string | null
+  applied_purpose: string | null
+  applied_objective: string | null
+  applied_audience_confirmed: string | null
   status: string
   evaluator_id: string | null
   evaluator_name: string | null
-  feedback_notes: string | null
-  evaluation_strengths: string | null
-  evaluation_improvements: string | null
-  evaluation_next_focus: string | null
   evaluation_outcome: string | null
   evaluated_at: string | null
+  evaluation: SpeechEvaluationItem | null
   private_note: PrivateNoteItem | null
+  material: SpeechMaterialItem | null
+  attachments: SpeechAttachmentItem[]
   audience_notes: AudienceNoteItem[]
 }
 
@@ -86,12 +123,14 @@ export type EvaluationSpeechItem = {
   pathway: string | null
   target_length: string | null
   chair_intro: string | null
-  feedback_notes: string | null
-  evaluation_strengths: string | null
-  evaluation_improvements: string | null
-  evaluation_next_focus: string | null
+  applied_purpose: string | null
+  applied_objective: string | null
+  applied_audience_confirmed: string | null
   evaluation_outcome: string | null
   evaluated_at: string | null
+  evaluation: SpeechEvaluationItem | null
+  material: SpeechMaterialItem | null
+  attachments: SpeechAttachmentItem[]
 }
 
 export type ClubSpeechForAudienceItem = {
@@ -99,9 +138,14 @@ export type ClubSpeechForAudienceItem = {
   title: string
   speaker_name: string
   speech_date: string | null
+  meeting_id: string | null
+  meeting_date: string | null
+  meeting_theme: string | null
   pathway: string | null
   chair_intro: string | null
-  audience_notes: AudienceNoteItem[]
+  my_notes: AudienceNoteItem[]
+  shared_material: SpeechMaterialItem | null
+  shared_attachments: SpeechAttachmentItem[]
 }
 
 export type RoleHistoryItem = {

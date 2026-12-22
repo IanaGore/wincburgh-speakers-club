@@ -196,3 +196,62 @@ export async function sendCorrespondenceReply({
     `,
   })
 }
+
+export async function sendSpeechFeedbackNotification({
+  to,
+  speakerName,
+  speechTitle,
+  speechId,
+  feedbackType,
+  authorLabel,
+}: {
+  to: string
+  speakerName: string
+  speechTitle: string
+  speechId: string
+  feedbackType: 'evaluation' | 'audience_note'
+  authorLabel: string
+}): Promise<void> {
+  const apiKey = process.env.RESEND_API_KEY
+  if (!apiKey || apiKey === 're_placeholder_for_build') return
+  const lowerTo = to.trim().toLowerCase()
+  if (
+    !lowerTo ||
+    lowerTo.endsWith('.test') ||
+    lowerTo.endsWith('.invalid') ||
+    lowerTo.endsWith('@example.com')
+  ) {
+    return
+  }
+
+  const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://winchburghspeakersclub.uk').replace(
+    /\/$/,
+    '',
+  )
+  const link = `${baseUrl}/member/speeches?tab=speeches#speech-${encodeURIComponent(speechId)}`
+  const firstName = speakerName.trim().split(/\s+/)[0] || 'there'
+  const heading =
+    feedbackType === 'evaluation'
+      ? `${authorLabel} added your evaluation`
+      : `${authorLabel} left you a feedback note`
+  const subject =
+    feedbackType === 'evaluation'
+      ? `New evaluation on "${speechTitle}"`
+      : `New feedback note on "${speechTitle}"`
+
+  await resend.emails.send({
+    from: FROM,
+    to: lowerTo,
+    subject,
+    html: `
+      <p>Hi ${esc(firstName)},</p>
+      <p><strong>${esc(heading)}</strong> for your speech &ldquo;${esc(speechTitle)}&rdquo;.</p>
+      <p>For your privacy, written feedback is kept inside the member portal only.</p>
+      <p><a href="${esc(link)}" style="background:#2d5d7b;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;display:inline-block;margin:16px 0">Read your feedback</a></p>
+      <hr style="border:none;border-top:1px solid #e2e8f0;margin:24px 0"/>
+      <p style="color:#64748b;font-size:13px">
+        ${esc(CLUB_NAME)} · You can turn off speech feedback emails anytime from the Speech Tracker.
+      </p>
+    `,
+  })
+}

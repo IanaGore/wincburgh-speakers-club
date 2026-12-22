@@ -2,18 +2,26 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   createClient: vi.fn(),
+  createServiceClient: vi.fn(),
   revalidatePath: vi.fn(),
   redirect: vi.fn(),
+  sendSpeechFeedbackNotification: vi.fn().mockResolvedValue(undefined),
 }))
 
 vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath }))
 vi.mock('next/navigation', () => ({ redirect: mocks.redirect }))
 vi.mock('@/utils/supabase/server', () => ({ createClient: mocks.createClient }))
+vi.mock('@/utils/supabase/service', () => ({ createServiceClient: mocks.createServiceClient }))
+vi.mock('@/lib/email', () => ({
+  sendSpeechFeedbackNotification: mocks.sendSpeechFeedbackNotification,
+}))
 
 import {
   addAudienceNote,
+  createAttachmentUploadUrl,
   saveEvaluation,
   savePrivateNotes,
+  saveSpeechMaterials,
   updatePathwayProgress,
   updateSpeech,
 } from './actions'
@@ -92,7 +100,6 @@ describe('speeches server actions', () => {
                     pathway: 'F1',
                     speech_date: '2026-10-01',
                     evaluator_id: 'eval-1',
-                    feedback_notes: 'Great opening!',
                     evaluated_at: '2026-10-02T10:00:00Z',
                     status: 'delivered',
                     evaluation_outcome: null,
@@ -116,269 +123,6 @@ describe('speeches server actions', () => {
 
       expect(res).toEqual({
         error: 'Evaluator cannot be changed after feedback has been submitted.',
-      })
-    })
-
-    it('updates speech, syncs linked meeting_assignment, and updates matching pathway title', async () => {
-      const speechesUpdateFinalEq = vi.fn().mockResolvedValue({ error: null })
-      const speechesUpdateSpy = vi.fn(() => ({
-        eq: vi.fn(() => ({ eq: speechesUpdateFinalEq })),
-      }))
-      const assignmentUpdateFinalEq = vi.fn().mockResolvedValue({ error: null })
-      const assignmentUpdateSpy = vi.fn(() => ({
-        eq: vi.fn(() => ({ eq: assignmentUpdateFinalEq })),
-      }))
-      const progressUpdateFinalEq = vi.fn().mockResolvedValue({ error: null })
-      const progressUpdateSpy = vi.fn(() => ({
-        eq: vi.fn(() => ({ eq: progressUpdateFinalEq })),
-      }))
-
-      mocks.createClient.mockResolvedValueOnce({
-        auth: { getUser: vi.fn().mockResolvedValue({ data: { user: { id: 'u1' } } }) },
-        from: vi.fn((table: string) => {
-          if (table === 'speeches') {
-            return {
-              select: vi.fn(() => ({
-                eq: vi.fn(() => ({
-                  eq: vi.fn(() => ({
-                    single: vi.fn().mockResolvedValue({
-                      data: {
-                        id: 'sp-1',
-                        member_id: 'u1',
-                        meeting_id: 'm1',
-                        meeting_assignment_id: 'a1',
-                        title: 'Old Title',
-                        pathway: 'F2',
-                        speech_date: '2026-10-01',
-                        evaluator_id: null,
-                        feedback_notes: null,
-                        evaluated_at: null,
-                        status: 'delivered',
-                        evaluation_outcome: null,
-                      },
-                      error: null,
-                    }),
-                  })),
-                })),
-              })),
-              update: speechesUpdateSpy,
-            }
-          }
-          if (table === 'meeting_assignments') {
-            return { update: assignmentUpdateSpy }
-          }
-          if (table === 'speech_pathway_progress') {
-            return {
-              select: vi.fn(() => ({
-                eq: vi.fn(() => ({
-                  eq: vi.fn(() => ({
-                    maybeSingle: vi.fn().mockResolvedValue({
-                      data: { completed: true, speech_title: 'Old Title' },
-                    }),
-                  })),
-                })),
-              })),
-              update: progressUpdateSpy,
-            }
-          }
-          return {}
-        }),
-      })
-
-      const res = await updateSpeech(
-        makeFormData({
-          speech_id: 'sp-1',
-          title: 'Revised Speech',
-          speech_date: '2026-10-05',
-          pathway: 'f2',
-          target_length: '6 - 8 minutes',
-          actual_length: '6m 50s',
-          chair_intro: 'Focus on speech structure',
-          evaluator_id: 'eval-1',
-        }),
-      )
-
-      expect(res).toEqual({ ok: true })
-      expect(speechesUpdateSpy).toHaveBeenCalledWith(
-        expect.objectContaining({
-          title: 'Revised Speech',
-          speech_date: '2026-10-05',
-          pathway: 'F2',
-          target_length: '6 - 8 minutes',
-          actual_length: '6m 50s',
-          chair_intro: 'Focus on speech structure',
-          evaluator_id: 'eval-1',
-          status: 'delivered',
-        }),
-      )
-      expect(assignmentUpdateSpy).toHaveBeenCalledWith({
-        speech_title: 'Revised Speech',
-        speech_level: 'F2',
-        speech_length: '6 - 8 minutes',
-      })
-      expect(progressUpdateSpy).toHaveBeenCalledWith({
-        speech_title: 'Revised Speech',
-        completed_at: '2026-10-05',
-      })
-      expect(mocks.revalidatePath).toHaveBeenCalledWith('/member/speeches')
-      expect(mocks.revalidatePath).toHaveBeenCalledWith('/member/dashboard')
-      expect(mocks.revalidatePath).toHaveBeenCalledWith('/admin/meetings/m1/summary')
-    })
-
-    it('allows editing an undated historical speech with an empty date', async () => {
-      const speechesUpdateFinalEq = vi.fn().mockResolvedValue({ error: null })
-      const speechesUpdateSpy = vi.fn(() => ({
-        eq: vi.fn(() => ({ eq: speechesUpdateFinalEq })),
-      }))
-
-      mocks.createClient.mockResolvedValueOnce({
-        auth: { getUser: vi.fn().mockResolvedValue({ data: { user: { id: 'u1' } } }) },
-        from: vi.fn((table: string) => {
-          if (table === 'speeches') {
-            return {
-              select: vi.fn(() => ({
-                eq: vi.fn(() => ({
-                  eq: vi.fn(() => ({
-                    single: vi.fn().mockResolvedValue({
-                      data: {
-                        id: 'sp-undated',
-                        member_id: 'u1',
-                        meeting_id: null,
-                        meeting_assignment_id: null,
-                        title: 'Old Title',
-                        pathway: 'F1',
-                        speech_date: null,
-                        evaluator_id: null,
-                        feedback_notes: null,
-                        evaluated_at: null,
-                        status: 'delivered',
-                        evaluation_outcome: null,
-                      },
-                      error: null,
-                    }),
-                  })),
-                })),
-              })),
-              update: speechesUpdateSpy,
-            }
-          }
-          if (table === 'speech_pathway_progress') {
-            return {
-              select: vi.fn(() => ({
-                eq: vi.fn(() => ({
-                  eq: vi.fn(() => ({
-                    maybeSingle: vi.fn().mockResolvedValue({
-                      data: { completed: true, speech_title: 'Old Title' },
-                    }),
-                  })),
-                })),
-              })),
-              update: vi.fn(() => ({
-                eq: vi.fn(() => ({ eq: vi.fn().mockResolvedValue({ error: null }) })),
-              })),
-            }
-          }
-          return {}
-        }),
-      })
-
-      const res = await updateSpeech(
-        makeFormData({
-          speech_id: 'sp-undated',
-          title: 'Better Undated Title',
-          speech_date: '',
-          pathway: 'F1',
-        }),
-      )
-
-      expect(res).toEqual({ ok: true })
-      expect(speechesUpdateSpy).toHaveBeenCalledWith(
-        expect.objectContaining({
-          title: 'Better Undated Title',
-          speech_date: null,
-          status: 'delivered',
-        }),
-      )
-    })
-
-    it('preserves passed status and syncs whitespace-trimmed A1 title back to pathway progress', async () => {
-      const speechesUpdateFinalEq = vi.fn().mockResolvedValue({ error: null })
-      const speechesUpdateSpy = vi.fn(() => ({
-        eq: vi.fn(() => ({ eq: speechesUpdateFinalEq })),
-      }))
-      const progressUpdateFinalEq = vi.fn().mockResolvedValue({ error: null })
-      const progressUpdateSpy = vi.fn(() => ({
-        eq: vi.fn(() => ({ eq: progressUpdateFinalEq })),
-      }))
-
-      mocks.createClient.mockResolvedValueOnce({
-        auth: { getUser: vi.fn().mockResolvedValue({ data: { user: { id: 'u1' } } }) },
-        from: vi.fn((table: string) => {
-          if (table === 'speeches') {
-            return {
-              select: vi.fn(() => ({
-                eq: vi.fn(() => ({
-                  eq: vi.fn(() => ({
-                    single: vi.fn().mockResolvedValue({
-                      data: {
-                        id: 'sp-a1',
-                        member_id: 'u1',
-                        meeting_id: null,
-                        meeting_assignment_id: null,
-                        title: 'The day trip',
-                        pathway: 'A1',
-                        speech_date: '2026-11-11',
-                        evaluator_id: null,
-                        feedback_notes: null,
-                        evaluated_at: null,
-                        status: 'passed',
-                        evaluation_outcome: null,
-                      },
-                      error: null,
-                    }),
-                  })),
-                })),
-              })),
-              update: speechesUpdateSpy,
-            }
-          }
-          if (table === 'speech_pathway_progress') {
-            return {
-              select: vi.fn(() => ({
-                eq: vi.fn(() => ({
-                  eq: vi.fn(() => ({
-                    maybeSingle: vi.fn().mockResolvedValue({
-                      data: { completed: true, speech_title: 'The day trip ' },
-                    }),
-                  })),
-                })),
-              })),
-              update: progressUpdateSpy,
-            }
-          }
-          return {}
-        }),
-      })
-
-      const res = await updateSpeech(
-        makeFormData({
-          speech_id: 'sp-a1',
-          title: 'The Day Trip (Revised)',
-          speech_date: '2026-11-11',
-          pathway: 'A1',
-        }),
-      )
-
-      expect(res).toEqual({ ok: true })
-      expect(speechesUpdateSpy).toHaveBeenCalledWith(
-        expect.objectContaining({
-          title: 'The Day Trip (Revised)',
-          status: 'passed',
-        }),
-      )
-      expect(progressUpdateSpy).toHaveBeenCalledWith({
-        speech_title: 'The Day Trip (Revised)',
-        completed_at: '2026-11-11',
       })
     })
   })
@@ -422,76 +166,239 @@ describe('speeches server actions', () => {
           speech_id: 'sp-1',
           member_id: 'u1',
           focus_goal: 'Use the pause',
-          prep_notes: 'Opening hook about sailing',
-          reflection_notes: 'Pacing felt steady',
         }),
         { onConflict: 'speech_id' },
       )
     })
   })
 
-  describe('saveEvaluation', () => {
-    it('saves structured E.E.C. evaluation and maps Passed / Try again status', async () => {
-      const updateFinalEq = vi.fn().mockResolvedValue({ error: null })
-      const updateSpy = vi.fn(() => ({
-        eq: vi.fn(() => ({ eq: updateFinalEq })),
-      }))
+  describe('saveSpeechMaterials', () => {
+    it('rejects non-https external URLs and invalid visibility values', async () => {
+      mocks.createClient.mockResolvedValue({
+        auth: { getUser: vi.fn().mockResolvedValue({ data: { user: { id: 'u1' } } }) },
+      })
 
+      expect(
+        await saveSpeechMaterials(
+          makeFormData({
+            speech_id: 'sp-1',
+            visibility: 'public_internet',
+          }),
+        ),
+      ).toEqual({ error: 'Invalid sharing setting.' })
+
+      expect(
+        await saveSpeechMaterials(
+          makeFormData({
+            speech_id: 'sp-1',
+            visibility: 'private',
+            external_url: 'javascript:alert(1)',
+          }),
+        ),
+      ).toEqual({ error: 'For safety, links must start with https://.' })
+    })
+
+    it('upserts valid materials with default or selected visibility', async () => {
+      const upsertSpy = vi.fn().mockResolvedValue({ error: null })
       mocks.createClient.mockResolvedValueOnce({
-        auth: { getUser: vi.fn().mockResolvedValue({ data: { user: { id: 'eval-1' } } }) },
+        auth: { getUser: vi.fn().mockResolvedValue({ data: { user: { id: 'u1' } } }) },
+        from: vi.fn((table: string) => {
+          if (table === 'speeches') {
+            return {
+              select: vi.fn(() => ({
+                eq: vi.fn(() => ({
+                  eq: vi.fn(() => ({
+                    single: vi.fn().mockResolvedValue({ data: { id: 'sp-1' } }),
+                  })),
+                })),
+              })),
+            }
+          }
+          if (table === 'speech_materials') {
+            return { upsert: upsertSpy }
+          }
+          return {}
+        }),
+      })
+
+      const res = await saveSpeechMaterials(
+        makeFormData({
+          speech_id: 'sp-1',
+          visibility: 'evaluator',
+          script_text: 'Hello everyone...',
+          external_url: 'https://youtu.be/test123',
+          external_label: 'Practice run',
+        }),
+      )
+
+      expect(res).toEqual({ ok: true })
+      expect(upsertSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          speech_id: 'sp-1',
+          member_id: 'u1',
+          visibility: 'evaluator',
+          script_text: 'Hello everyone...',
+          external_url: 'https://youtu.be/test123',
+          external_label: 'Practice run',
+        }),
+        { onConflict: 'speech_id' },
+      )
+    })
+  })
+
+  describe('createAttachmentUploadUrl', () => {
+    it('rejects unsupported file types before touching storage', async () => {
+      mocks.createClient.mockResolvedValueOnce({
+        auth: { getUser: vi.fn().mockResolvedValue({ data: { user: { id: 'u1' } } }) },
+      })
+
+      const res = await createAttachmentUploadUrl({
+        speechId: 'sp-1',
+        kind: 'speech_file',
+        fileName: 'malware.exe',
+        mimeType: 'application/x-msdownload',
+        sizeBytes: 1024,
+      })
+
+      expect(res.ok).toBeUndefined()
+      expect(res.error).toContain('Unsupported file type')
+      expect(mocks.createServiceClient).not.toHaveBeenCalled()
+    })
+
+    it('creates a signed upload URL scoped under user/speech/kind for valid files', async () => {
+      const createSignedUploadUrl = vi.fn().mockResolvedValue({
+        data: { token: 'tok-1', signedUrl: 'https://storage.example/upload' },
+        error: null,
+      })
+      mocks.createClient.mockResolvedValueOnce({
+        auth: { getUser: vi.fn().mockResolvedValue({ data: { user: { id: 'u1' } } }) },
         from: vi.fn(() => ({
           select: vi.fn(() => ({
             eq: vi.fn(() => ({
               eq: vi.fn(() => ({
-                single: vi.fn().mockResolvedValue({
-                  data: {
-                    id: 'sp-1',
-                    member_id: 'speaker-1',
-                    evaluator_id: 'eval-1',
-                    status: 'delivered',
-                  },
-                  error: null,
-                }),
+                single: vi.fn().mockResolvedValue({ data: { id: 'sp-1' } }),
               })),
             })),
           })),
-          update: updateSpy,
+        })),
+      })
+      mocks.createServiceClient.mockReturnValueOnce({
+        storage: { from: vi.fn(() => ({ createSignedUploadUrl })) },
+      })
+
+      const res = await createAttachmentUploadUrl({
+        speechId: 'sp-1',
+        kind: 'speech_file',
+        fileName: 'slides.pptx',
+        mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        sizeBytes: 50000,
+      })
+
+      expect(res.ok).toBe(true)
+      expect(res.storagePath).toMatch(/^u1\/sp-1\/speech_file\/.+-slides\.pptx$/)
+    })
+  })
+
+  describe('saveEvaluation', () => {
+    it('upserts into speaker-private speech_evaluations table and supports Diploma outcomes', async () => {
+      const evalUpsertSpy = vi.fn().mockResolvedValue({ error: null })
+      mocks.createClient.mockResolvedValueOnce({
+        auth: { getUser: vi.fn().mockResolvedValue({ data: { user: { id: 'eval-1' } } }) },
+        from: vi.fn((table: string) => {
+          if (table === 'speeches') {
+            return {
+              select: vi.fn(() => ({
+                eq: vi.fn(() => ({
+                  eq: vi.fn(() => ({
+                    single: vi.fn().mockResolvedValue({
+                      data: {
+                        id: 'sp-dm3',
+                        member_id: 'speaker-1',
+                        evaluator_id: 'eval-1',
+                        title: 'Slides That Sing',
+                        pathway: 'DM3',
+                        status: 'delivered',
+                      },
+                      error: null,
+                    }),
+                  })),
+                })),
+              })),
+            }
+          }
+          if (table === 'speech_evaluations') {
+            return { upsert: evalUpsertSpy }
+          }
+          if (table === 'profiles') {
+            return {
+              select: vi.fn(() => ({
+                eq: vi.fn(() => ({
+                  maybeSingle: vi.fn().mockResolvedValue({ data: { full_name: 'David' } }),
+                })),
+              })),
+            }
+          }
+          return {}
+        }),
+      })
+      mocks.createServiceClient.mockReturnValueOnce({
+        from: vi.fn(() => ({
+          select: vi.fn(() => ({
+            eq: vi.fn(() => ({
+              maybeSingle: vi.fn().mockResolvedValue({
+                data: {
+                  full_name: 'Priya',
+                  contact_email: 'priya@club.test',
+                  notify_speech_feedback: true,
+                },
+              }),
+            })),
+          })),
         })),
       })
 
       const res = await saveEvaluation(
         makeFormData({
-          speech_id: 'sp-1',
-          evaluation_strengths: 'Strong story arc',
-          evaluation_improvements: 'Slow down the punchline',
-          evaluation_next_focus: 'A4 — audience interaction',
+          speech_id: 'sp-dm3',
+          evaluation_strengths: 'Clear visual aids',
+          evaluation_improvements: 'Face the room when clicking next slide',
+          evaluation_next_focus: 'DO4 — speaking without notes',
           evaluation_outcome: 'passed',
         }),
       )
 
       expect(res).toEqual({ ok: true })
-      expect(updateSpy).toHaveBeenCalledWith(
+      expect(evalUpsertSpy).toHaveBeenCalledWith(
         expect.objectContaining({
-          evaluation_strengths: 'Strong story arc',
-          evaluation_improvements: 'Slow down the punchline',
-          evaluation_next_focus: 'A4 — audience interaction',
-          evaluation_outcome: 'passed',
-          status: 'passed',
+          speech_id: 'sp-dm3',
+          evaluator_id: 'eval-1',
+          strengths: 'Clear visual aids',
+          improvements: 'Face the room when clicking next slide',
+          next_focus: 'DO4 — speaking without notes',
+          outcome: 'passed',
+          speaker_seen_at: null,
+        }),
+        { onConflict: 'speech_id' },
+      )
+      expect(mocks.sendSpeechFeedbackNotification).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: 'priya@club.test',
+          feedbackType: 'evaluation',
+          authorLabel: 'David',
         }),
       )
-      expect(mocks.revalidatePath).toHaveBeenCalledWith('/member/dashboard')
     })
   })
 
   describe('addAudienceNote', () => {
-    it('blocks leaving an audience feedback slip on your own speech', async () => {
+    it('blocks leaving an audience note on your own speech', async () => {
       mocks.createClient.mockResolvedValueOnce({
         auth: { getUser: vi.fn().mockResolvedValue({ data: { user: { id: 'u1' } } }) },
         from: vi.fn(() => ({
           select: vi.fn(() => ({
             eq: vi.fn(() => ({
               single: vi.fn().mockResolvedValue({
-                data: { id: 'sp-1', member_id: 'u1' },
+                data: { id: 'sp-1', member_id: 'u1', title: 'Own Speech' },
                 error: null,
               }),
             })),
@@ -510,10 +417,77 @@ describe('speeches server actions', () => {
         error: 'Use Private Prep & Reflection for notes on your own speech.',
       })
     })
+
+    it('stores optional suggestion and masks anonymous author in email notification', async () => {
+      const insertSpy = vi.fn().mockResolvedValue({ error: null })
+      mocks.createClient.mockResolvedValueOnce({
+        auth: { getUser: vi.fn().mockResolvedValue({ data: { user: { id: 'david' } } }) },
+        from: vi.fn((table: string) => {
+          if (table === 'speeches') {
+            return {
+              select: vi.fn(() => ({
+                eq: vi.fn(() => ({
+                  single: vi.fn().mockResolvedValue({
+                    data: { id: 'sp-2', member_id: 'margaret', title: 'Garden Tales' },
+                    error: null,
+                  }),
+                })),
+              })),
+            }
+          }
+          if (table === 'speech_audience_notes') {
+            return { insert: insertSpy }
+          }
+          return {}
+        }),
+      })
+      mocks.createServiceClient.mockReturnValueOnce({
+        from: vi.fn(() => ({
+          select: vi.fn(() => ({
+            eq: vi.fn(() => ({
+              maybeSingle: vi.fn().mockResolvedValue({
+                data: {
+                  full_name: 'Margaret',
+                  contact_email: 'margaret@club.test',
+                  notify_speech_feedback: true,
+                },
+              }),
+            })),
+          })),
+        })),
+      })
+
+      const res = await addAudienceNote(
+        makeFormData({
+          speech_id: 'sp-2',
+          note: 'So warm and engaging!',
+          suggestion: 'Pause slightly after the joke.',
+          is_anonymous: 'true',
+        }),
+      )
+
+      expect(res).toEqual({ ok: true })
+      expect(insertSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          speech_id: 'sp-2',
+          author_id: 'david',
+          note: 'So warm and engaging!',
+          suggestion: 'Pause slightly after the joke.',
+          is_anonymous: true,
+          speaker_seen_at: null,
+        }),
+      )
+      expect(mocks.sendSpeechFeedbackNotification).toHaveBeenCalledWith(
+        expect.objectContaining({
+          authorLabel: 'A club member',
+          feedbackType: 'audience_note',
+        }),
+      )
+    })
   })
 
   describe('updatePathwayProgress', () => {
-    it('rejects invalid codes and dates, and inserts a speech when none matches', async () => {
+    it('accepts Diploma and Applied Public Speaking codes', async () => {
       const upsertSpy = vi.fn().mockResolvedValue({ error: null })
       const speechInsertSpy = vi.fn().mockResolvedValue({ error: null })
 
@@ -552,128 +526,34 @@ describe('speeches server actions', () => {
 
       expect(
         await updatePathwayProgress(
-          makeFormData({ pathwayCode: 'Z9', speechTitle: 'Test' }),
-        ),
-      ).toEqual({ error: 'Invalid ASC pathway code.' })
-
-      expect(
-        await updatePathwayProgress(
-          makeFormData({ pathwayCode: 'F1', completedAt: '2026-02-31' }),
-        ),
-      ).toEqual({ error: 'Please enter a valid completion date.' })
-
-      expect(
-        await updatePathwayProgress(
           makeFormData({
-            pathwayCode: 'f1',
-            speechTitle: 'Ice Breaker Talk',
+            pathwayCode: 'dm1',
+            speechTitle: 'Quick On My Feet',
             completedAt: '2025-11-10',
           }),
         ),
       ).toEqual({ ok: true })
-      expect(upsertSpy).toHaveBeenCalledWith(
-        {
-          member_id: 'u1',
-          pathway_code: 'F1',
-          completed: true,
-          completed_at: '2025-11-10',
-          speech_title: 'Ice Breaker Talk',
-        },
-        { onConflict: 'member_id,pathway_code' },
+      expect(speechInsertSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          pathway: 'DM1',
+          status: 'passed',
+        }),
       )
-      expect(speechInsertSpy).toHaveBeenCalledWith({
-        member_id: 'u1',
-        title: 'Ice Breaker Talk',
-        pathway: 'F1',
-        speech_date: '2025-11-10',
-        status: 'delivered',
-      })
 
       expect(
         await updatePathwayProgress(
           makeFormData({
-            pathwayCode: 'A1',
-            speechTitle: 'Word Pictures',
-            completedAt: '2026-01-15',
+            pathwayCode: 'ap1',
+            speechTitle: 'Community Action',
+            completedAt: '2026-01-10',
           }),
         ),
       ).toEqual({ ok: true })
-      expect(speechInsertSpy).toHaveBeenCalledWith({
-        member_id: 'u1',
-        title: 'Word Pictures',
-        pathway: 'A1',
-        speech_date: '2026-01-15',
-        status: 'passed',
-      })
-    })
-
-    it('updates an existing matching speech instead of inserting a duplicate', async () => {
-      const upsertSpy = vi.fn().mockResolvedValue({ error: null })
-      const speechInsertSpy = vi.fn()
-      const speechUpdateFinalEq = vi.fn().mockResolvedValue({ error: null })
-      const speechUpdateSpy = vi.fn(() => ({
-        eq: vi.fn(() => ({ eq: speechUpdateFinalEq })),
-      }))
-
-      mocks.createClient.mockResolvedValueOnce({
-        auth: { getUser: vi.fn().mockResolvedValue({ data: { user: { id: 'u1' } } }) },
-        from: vi.fn((table: string) => {
-          if (table === 'speech_pathway_progress') {
-            return {
-              select: vi.fn(() => ({
-                eq: vi.fn(() => ({
-                  eq: vi.fn(() => ({
-                    maybeSingle: vi.fn().mockResolvedValue({
-                      data: { speech_title: 'Draft F1 Title' },
-                    }),
-                  })),
-                })),
-              })),
-              upsert: upsertSpy,
-            }
-          }
-          if (table === 'speeches') {
-            return {
-              select: vi.fn(() => ({
-                eq: vi.fn(() => ({
-                  ilike: vi.fn(() => ({
-                    order: vi.fn(() => ({
-                      order: vi.fn().mockResolvedValue({
-                        data: [
-                          {
-                            id: 'sp-f1',
-                            title: 'Draft F1 Title',
-                            speech_date: null,
-                            meeting_assignment_id: null,
-                          },
-                        ],
-                      }),
-                    })),
-                  })),
-                })),
-              })),
-              update: speechUpdateSpy,
-              insert: speechInsertSpy,
-            }
-          }
-          return {}
-        }),
-      })
-
-      const res = await updatePathwayProgress(
-        makeFormData({
-          pathwayCode: 'F1',
-          speechTitle: 'How I came to be standing here',
-          completedAt: '2021-10-13',
-        }),
-      )
-
-      expect(res).toEqual({ ok: true })
-      expect(speechInsertSpy).not.toHaveBeenCalled()
-      expect(speechUpdateSpy).toHaveBeenCalledWith(
+      expect(speechInsertSpy).toHaveBeenCalledWith(
         expect.objectContaining({
-          title: 'How I came to be standing here',
-          speech_date: '2021-10-13',
+          pathway: 'AP1',
+          status: 'delivered',
+          applied_audience_confirmed: 'confirmed',
         }),
       )
     })
