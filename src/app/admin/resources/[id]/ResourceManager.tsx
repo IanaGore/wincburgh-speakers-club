@@ -28,6 +28,9 @@ export default function ResourceManager({ roleId, initialResources }: { roleId: 
   const [dragIndex, setDragIndex] = useState<number | null>(null)
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
+  const [savedMsg, setSavedMsg] = useState<Record<string, string>>({})
+  const [dirtyIds, setDirtyIds] = useState<Record<string, boolean>>({})
+  const savedTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
   const [pendingConfirm, setPendingConfirm] = useState<{
     title: string
     message: string
@@ -37,14 +40,43 @@ export default function ResourceManager({ roleId, initialResources }: { roleId: 
   const [selectedFiles, setSelectedFiles] = useState<Record<string, File | null>>({})
   const fileInputs = useRef<Record<string, HTMLInputElement | null>>({})
 
+  function showSavedNotice(id: string, message: string) {
+    if (savedTimers.current[id]) {
+      clearTimeout(savedTimers.current[id])
+    }
+    setSavedMsg((prev) => ({ ...prev, [id]: message }))
+    savedTimers.current[id] = setTimeout(() => {
+      setSavedMsg((prev) => {
+        const next = { ...prev }
+        delete next[id]
+        return next
+      })
+      delete savedTimers.current[id]
+    }, 3000)
+  }
+
   function editField(id: string, field: 'title' | 'body', value: string) {
     setResources((prev) => prev.map((r) => (r.id === id ? { ...r, [field]: value } : r)))
+    setDirtyIds((prev) => (prev[id] ? prev : { ...prev, [id]: true }))
+    setSavedMsg((prev) => {
+      if (!prev[id]) return prev
+      const next = { ...prev }
+      delete next[id]
+      return next
+    })
   }
 
   function handleSave(r: Resource) {
+    setError(null)
     startTransition(async () => {
       try {
         await updateResource(r.id, r.title, r.body)
+        setDirtyIds((prev) => {
+          const next = { ...prev }
+          delete next[r.id]
+          return next
+        })
+        showSavedNotice(r.id, '✓ Saved')
         router.refresh()
       } catch {
         setError('Could not save that resource. Please try again.')
@@ -53,13 +85,24 @@ export default function ResourceManager({ roleId, initialResources }: { roleId: 
   }
 
   function handleTogglePublished(r: Resource) {
+    setError(null)
+    const prevPublished = r.is_published
     const next = !r.is_published
     setResources((prev) => prev.map((x) => (x.id === r.id ? { ...x, is_published: next } : x)))
     startTransition(async () => {
       try {
-        await togglePublished(r.id, next)
+        await togglePublished(r.id, next, r.title, r.body)
+        setDirtyIds((prev) => {
+          const nextDirty = { ...prev }
+          delete nextDirty[r.id]
+          return nextDirty
+        })
+        showSavedNotice(r.id, next ? '✓ Saved & published' : '✓ Saved as draft')
         router.refresh()
       } catch {
+        setResources((prev) =>
+          prev.map((x) => (x.id === r.id ? { ...x, is_published: prevPublished } : x))
+        )
         setError('Could not change the publish state. Please reload and try again.')
       }
     })
@@ -309,6 +352,21 @@ export default function ResourceManager({ roleId, initialResources }: { roleId: 
             >
               Delete
             </button>
+            {savedMsg[r.id] ? (
+              <span
+                role="status"
+                style={{ fontSize: 13, fontWeight: 600, color: 'oklch(0.4 0.1 150)' }}
+              >
+                {savedMsg[r.id]}
+              </span>
+            ) : dirtyIds[r.id] ? (
+              <span
+                role="status"
+                style={{ fontSize: 13, fontWeight: 500, color: 'var(--ink-3)' }}
+              >
+                Unsaved changes
+              </span>
+            ) : null}
           </div>
         </div>
       ))}

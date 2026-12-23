@@ -137,12 +137,28 @@ export async function updateResource(id: string, title: string, body: string) {
   revalidateResources()
 }
 
-export async function togglePublished(id: string, isPublished: boolean) {
+export async function togglePublished(
+  id: string,
+  isPublished: boolean,
+  title?: string,
+  body?: string,
+) {
   await checkAdmin()
   const supabase = await createClient()
+  const payload: {
+    is_published: boolean
+    updated_at: string
+    title?: string
+    body?: string
+  } = {
+    is_published: isPublished,
+    updated_at: new Date().toISOString(),
+  }
+  if (title !== undefined) payload.title = title
+  if (body !== undefined) payload.body = body
   const { error } = await supabase
     .from('role_resources')
-    .update({ is_published: isPublished, updated_at: new Date().toISOString() })
+    .update(payload)
     .eq('id', id)
   if (error) throw new Error('Failed to update resource')
   revalidateResources()
