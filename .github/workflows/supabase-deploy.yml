@@ -4,7 +4,13 @@ on:
   push:
     branches:
       - main
+    paths:
+      - 'supabase/migrations/**'
+      - '.github/workflows/supabase-deploy.yml'
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   deploy:
@@ -25,6 +31,8 @@ jobs:
         uses: supabase/setup-cli@v1
         with:
           version: latest
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Link Supabase Project
         run: supabase link --project-ref $SUPABASE_PROJECT_ID --password $SUPABASE_DB_PASSWORD
