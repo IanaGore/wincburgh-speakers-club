@@ -9,9 +9,13 @@ import {
 } from '@/lib/pathways'
 import { saveEvaluation } from './actions'
 import { getFaro } from '@/lib/faro'
+import { usePwa } from '@/components/pwa/PwaProvider'
+import { SUBMIT_TIMEOUT_MS, raceWithTimeout } from '@/lib/pwa/sync-engine'
 
 type FeedbackFormProps = {
   speechId: string
+  speechTitle?: string
+  speakerName?: string | null
   pathway?: string | null
   defaultStrengths?: string | null
   defaultImprovements?: string | null
@@ -23,6 +27,8 @@ type FeedbackFormProps = {
 
 export default function FeedbackForm({
   speechId,
+  speechTitle = 'Speech evaluation',
+  speakerName = null,
   pathway,
   defaultStrengths,
   defaultImprovements,
@@ -32,31 +38,71 @@ export default function FeedbackForm({
   defaultAppliedConfirmed,
 }: FeedbackFormProps) {
   const router = useRouter()
-  const [saved, setSaved] = useState(false)
+  const pwa = usePwa()
+  const [saved, setSaved] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
+
+  const queuedEvals = (pwa?.pendingItems ?? []).filter(
+    i => i.kind === 'evaluation' && i.speechId === speechId,
+  )
 
   const showOutcome = requiresEvaluatorPass(pathway)
   const showAppliedConfirmed = isAppliedCode(pathway)
 
+  function extractPayload(fd: FormData) {
+    return {
+      evaluation_strengths: String(fd.get('evaluation_strengths') ?? '').trim() || null,
+      evaluation_improvements: String(fd.get('evaluation_improvements') ?? '').trim() || null,
+      evaluation_next_focus: String(fd.get('evaluation_next_focus') ?? '').trim() || null,
+      feedback_notes: String(fd.get('feedback_notes') ?? '').trim() || null,
+      evaluation_outcome: String(fd.get('evaluation_outcome') ?? '').trim() || null,
+      applied_audience_confirmed: String(fd.get('applied_audience_confirmed') ?? '').trim() || null,
+    }
+  }
+
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setError(null)
-    setSaved(false)
+    setSaved(null)
 
     const formData = new FormData(e.currentTarget)
+    const payload = extractPayload(formData)
+
     startTransition(async () => {
+      if (pwa && typeof navigator !== 'undefined' && !navigator.onLine) {
+        if (
+          !payload.evaluation_strengths &&
+          !payload.evaluation_improvements &&
+          !payload.evaluation_next_focus &&
+          !payload.feedback_notes
+        ) {
+          setError('Please enter feedback before saving.')
+          return
+        }
+        await pwa.enqueueEvaluation({ speechId, speechTitle, speakerName, payload })
+        setSaved('Saved to Pending Sync — will send automatically when signal returns')
+        setTimeout(() => setSaved(null), 5000)
+        return
+      }
+
       try {
-        const res = await saveEvaluation(formData)
+        const res = await raceWithTimeout(saveEvaluation(formData), SUBMIT_TIMEOUT_MS)
         if (res?.error) {
           setError(res.error)
           return
         }
         getFaro()?.api.pushEvent('speech_submitted', { speechId })
-        setSaved(true)
+        setSaved('✓ Saved privately for speaker')
         router.refresh()
-        setTimeout(() => setSaved(false), 3500)
+        setTimeout(() => setSaved(null), 3500)
       } catch {
+        if (pwa) {
+          await pwa.enqueueEvaluation({ speechId, speechTitle, speakerName, payload })
+          setSaved('Saved to Pending Sync — will send automatically when signal returns')
+          setTimeout(() => setSaved(null), 5000)
+          return
+        }
         setError('Could not save evaluation. Please try again.')
       }
     })
@@ -180,9 +226,18 @@ export default function FeedbackForm({
         >
           {isPending ? 'Saving…' : 'Save Private Evaluation'}
         </button>
+        {queuedEvals.length > 0 && pwa && (
+          <button
+            type="button"
+            className="pwa-status-pill pwa-status-pill--pending"
+            onClick={pwa.openPendingDrawer}
+          >
+            Pending sync ({queuedEvals.length})
+          </button>
+        )}
         {saved && (
           <span role="status" className="speech-feedback-form__saved">
-            ✓ Saved privately for speaker
+            {saved}
           </span>
         )}
       </div>

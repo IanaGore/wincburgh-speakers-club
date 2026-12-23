@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import { Newsreader, Inter, JetBrains_Mono } from 'next/font/google'
 import './globals.css'
 import FaroInit from '@/components/observability/FaroInit'
@@ -26,9 +26,24 @@ const jetbrainsMono = JetBrains_Mono({
   display: 'swap',
 })
 
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: '#0f172a',
+}
+
 export const metadata: Metadata = {
   title: 'Winchburgh Speakers Club',
   description: 'A friendly community of speakers in Winchburgh, West Lothian.',
+  appleWebApp: {
+    capable: true,
+    title: 'Winchburgh',
+    statusBarStyle: 'black-translucent',
+  },
+  formatDetection: {
+    telephone: false,
+  },
 }
 
 export default function RootLayout({

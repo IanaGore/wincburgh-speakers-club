@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient as createBrowserSupabase } from '@/utils/supabase/client'
+import { usePwa } from '@/components/pwa/PwaProvider'
 import {
   HANDWRITTEN_EVAL_TYPES,
   SPEECH_FILE_TYPES,
@@ -85,6 +86,8 @@ export default function SpeechAttachmentsPanel({
   attachments,
 }: SpeechAttachmentsPanelProps) {
   const router = useRouter()
+  const pwa = usePwa()
+  const isOffline = pwa?.connectionStatus === 'offline'
   const [isPending, startTransition] = useTransition()
   const [visibility, setVisibility] = useState<MaterialVisibility>(
     material?.visibility ?? 'private',
@@ -209,6 +212,9 @@ export default function SpeechAttachmentsPanel({
                     {file.file_name}
                   </a>
                   <span className="speech-file-item__size">{formatBytes(file.size_bytes)}</span>
+                  {isOffline && (
+                    <span className="pwa-inline-badge">Available online</span>
+                  )}
                 </div>
                 <button
                   type="button"
@@ -384,6 +390,9 @@ export default function SpeechAttachmentsPanel({
                     View {slip.file_name}
                   </a>
                   <span className="speech-file-item__size">{formatBytes(slip.size_bytes)}</span>
+                  {isOffline && (
+                    <span className="pwa-inline-badge">Available online</span>
+                  )}
                 </div>
                 <button
                   type="button"

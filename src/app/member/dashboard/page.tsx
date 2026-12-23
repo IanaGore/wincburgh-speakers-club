@@ -6,6 +6,7 @@ import VolunteerForm from './VolunteerForm'
 import EditSpeechForm from './EditSpeechForm'
 import DropRoleButton from './DropRoleButton'
 import DashboardGreeting from './DashboardGreeting'
+import InstallPromptBanner from '@/components/pwa/InstallPromptBanner'
 import UnavailabilityButton from './UnavailabilityButton'
 import GuideWelcomeCard from './GuideWelcomeCard'
 import { groupAssignments } from '@/lib/assignments'
@@ -354,6 +355,7 @@ export default async function MemberDashboard() {
     <main id="main-content" className="dashboard-page">
       {/* Greeting */}
       <DashboardGreeting firstName={firstName} />
+      <InstallPromptBanner />
 
       {myImmunityInfo && (
         <div

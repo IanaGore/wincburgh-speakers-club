@@ -18,6 +18,26 @@ function applySecurityHeaders(response: NextResponse): NextResponse {
 }
 
 export async function updateSession(request: NextRequest) {
+  const { pathname } = request.nextUrl
+
+  // Static PWA assets and offline fallback must bypass auth redirects & Supabase round-trips
+  if (pathname === '/sw.js') {
+    const response = applySecurityHeaders(NextResponse.next({ request }))
+    response.headers.set('Cache-Control', 'no-cache, no-store, must-revalidate')
+    response.headers.set('Service-Worker-Allowed', '/')
+    return response
+  }
+
+  if (pathname === '/manifest.webmanifest') {
+    const response = applySecurityHeaders(NextResponse.next({ request }))
+    response.headers.set('Cache-Control', 'public, max-age=3600')
+    return response
+  }
+
+  if (pathname === '/offline') {
+    return applySecurityHeaders(NextResponse.next({ request }))
+  }
+
   let supabaseResponse = NextResponse.next({
     request,
   })

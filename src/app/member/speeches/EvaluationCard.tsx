@@ -10,9 +10,12 @@ import {
 import { formatBytes } from '@/lib/speech-uploads'
 import FeedbackForm from './FeedbackForm'
 import { fmtDate, type EvaluationSpeechItem } from './types'
+import { usePwa } from '@/components/pwa/PwaProvider'
 
 export default function EvaluationCard({ speech }: { speech: EvaluationSpeechItem }) {
   const [showCriteria, setShowCriteria] = useState(false)
+  const pwa = usePwa()
+  const isOffline = pwa?.connectionStatus === 'offline'
   const code = normalizePathwayCode(speech.pathway)
   const detail = code ? PATHWAY_DETAILS[code] : null
   const purposeLabel = getAppliedPurposeLabel(speech.applied_purpose)
@@ -74,6 +77,9 @@ export default function EvaluationCard({ speech }: { speech: EvaluationSpeechIte
                       Download {file.file_name}
                     </a>
                     <span className="speech-file-item__size">{formatBytes(file.size_bytes)}</span>
+                    {isOffline && (
+                      <span className="pwa-inline-badge">Available online</span>
+                    )}
                   </div>
                 </li>
               ))}
@@ -142,6 +148,8 @@ export default function EvaluationCard({ speech }: { speech: EvaluationSpeechIte
 
       <FeedbackForm
         speechId={speech.id}
+        speechTitle={speech.title}
+        speakerName={speech.speaker_name}
         pathway={speech.pathway}
         defaultStrengths={speech.evaluation?.strengths}
         defaultImprovements={speech.evaluation?.improvements}
