@@ -513,18 +513,25 @@ async function seedDemoData(browser) {
   }
 }
 
-async function recordScene(browser, { outDir, slug, scene, setupFn, actionFn, allowedMeetingThemes }) {
+async function recordScene(
+  browser,
+  { outDir, slug, scene, setupFn, actionFn, allowedMeetingThemes, userAgent, initScript },
+) {
   const isMobile = scene.viewport === 'mobile'
   const size = isMobile ? { width: 390, height: 780 } : { width: 1280, height: 720 }
 
   const context = await browser.newContext({
     viewport: size,
+    userAgent: userAgent || undefined,
     recordVideo: {
       dir: outDir,
       size,
     },
     reducedMotion: 'no-preference',
   })
+  if (initScript) {
+    await context.addInitScript(initScript)
+  }
   const page = await context.newPage()
   let videoPath = null
 
@@ -559,9 +566,11 @@ async function main() {
   const audioManifest = JSON.parse(fs.readFileSync(AUDIO_MANIFEST_PATH, 'utf8'))
   const browser = await chromium.launch({ headless: true })
   const onlyArg = process.argv.find((a) => a.startsWith('--only='))
-  const onlySlug = onlyArg ? onlyArg.slice('--only='.length).trim() : null
+  const onlySlugs = onlyArg
+    ? new Set(onlyArg.slice('--only='.length).split(',').map((s) => s.trim()).filter(Boolean))
+    : null
   const existingManifest =
-    onlySlug && fs.existsSync(VIDEO_MANIFEST_PATH)
+    onlySlugs && fs.existsSync(VIDEO_MANIFEST_PATH)
       ? JSON.parse(fs.readFileSync(VIDEO_MANIFEST_PATH, 'utf8'))
       : null
   const videoManifest = { chapters: [] }
@@ -571,7 +580,7 @@ async function main() {
     console.log('Seeded synthetic demo accounts & meetings cleanly.')
 
     for (const ch of audioManifest.chapters) {
-      if (onlySlug && ch.slug !== onlySlug) {
+      if (onlySlugs && !onlySlugs.has(ch.slug)) {
         const prev = existingManifest?.chapters?.find((c) => c.slug === ch.slug)
         if (prev) {
           videoManifest.chapters.push(prev)
@@ -585,6 +594,8 @@ async function main() {
       for (const scene of ch.scenes) {
         let setupFn = async () => {}
         let actionFn = async () => {}
+        let sceneUserAgent = undefined
+        let sceneInitScript = undefined
 
         // ── Chapter 1: Logging In & Setting Up Your Profile ──
         if (ch.slug === '01-logging-in-and-profile') {
@@ -869,7 +880,278 @@ async function main() {
                 await moveCursorTo(page, firstRole, { click: true, pauseAfter: 1500 })
                 await injectOverlays(page, scene.callout)
               }
-              await page.evaluate(() => window.scrollBy({ top: 220, behavior: 'smooth' }))
+              await page.evaluate(() => window.scrollBy({ top: 320, behavior: 'smooth' }))
+              await page.waitForTimeout(1200)
+              const pinBtn = page.locator('.pwa-pin-btn').first()
+              if (await pinBtn.isVisible().catch(() => false)) {
+                await pinBtn.scrollIntoViewIfNeeded().catch(() => {})
+                await moveCursorTo(page, pinBtn, { click: false, highlight: true, pauseAfter: 1800 })
+              }
+            }
+          }
+        }
+
+        // ── Chapter 7: Installing & Using the Phone App ──
+        if (ch.slug === '07-installing-and-using-the-phone-app') {
+          if (scene.id === 's1-install-iphone') {
+            sceneUserAgent =
+              'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
+            sceneInitScript = () => {
+              try {
+                window.localStorage.removeItem('wsc_pwa_install_banner_dismissed')
+              } catch {}
+            }
+            setupFn = async (page) => {
+              await signIn(page, DEMO_USERS.margaret.email)
+              await page.goto(`${BASE_URL}/member/dashboard`, { waitUntil: 'load' })
+            }
+            actionFn = async (page) => {
+              await page.waitForTimeout(1200)
+              const banner = page.locator('.pwa-install-banner').first()
+              if (await banner.isVisible().catch(() => false)) {
+                await moveCursorTo(page, banner, { click: false, highlight: true, pauseAfter: 3500 })
+              }
+              const profileTab = page.locator('.portal-bottom-nav a[href="/member/profile"]').first()
+              if (await profileTab.isVisible().catch(() => false)) {
+                await moveCursorTo(page, profileTab, { click: true, pauseAfter: 1500 })
+                await sanitizeNonDemoPii(page, demo.allowedMeetingThemes)
+                await injectOverlays(page, scene.callout)
+              } else {
+                await page.goto(`${BASE_URL}/member/profile`, { waitUntil: 'load' })
+                await sanitizeNonDemoPii(page, demo.allowedMeetingThemes)
+                await injectOverlays(page, scene.callout)
+              }
+              const card = page.locator('.pwa-install-card').first()
+              if (await card.isVisible().catch(() => false)) {
+                await card.scrollIntoViewIfNeeded().catch(() => {})
+                await moveCursorTo(page, card, { click: false, highlight: true, pauseAfter: 3000 })
+              }
+            }
+          } else if (scene.id === 's2-install-android') {
+            sceneUserAgent =
+              'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36'
+            sceneInitScript = () => {
+              try {
+                window.localStorage.removeItem('wsc_pwa_install_banner_dismissed')
+              } catch {}
+              const fire = () => {
+                const ev = new Event('beforeinstallprompt', { cancelable: true })
+                ev.prompt = async () => {}
+                ev.userChoice = Promise.resolve({ outcome: 'dismissed' })
+                window.dispatchEvent(ev)
+              }
+              window.addEventListener('load', () => {
+                setTimeout(fire, 450)
+                setTimeout(fire, 1100)
+              })
+            }
+            setupFn = async (page) => {
+              await signIn(page, DEMO_USERS.margaret.email)
+              await page.goto(`${BASE_URL}/member/dashboard`, { waitUntil: 'load' })
+            }
+            actionFn = async (page) => {
+              await page.waitForTimeout(1600)
+              const installBtn = page.locator('.pwa-install-banner button', { hasText: /Install app/i }).first()
+              if (await installBtn.isVisible().catch(() => false)) {
+                await moveCursorTo(page, installBtn, { click: false, highlight: true, pauseAfter: 2500 })
+              } else {
+                const banner = page.locator('.pwa-install-banner').first()
+                if (await banner.isVisible().catch(() => false)) {
+                  await moveCursorTo(page, banner, { click: false, highlight: true, pauseAfter: 2200 })
+                }
+              }
+              const bottomNav = page.locator('.portal-bottom-nav').first()
+              if (await bottomNav.isVisible().catch(() => false)) {
+                await moveCursorTo(page, bottomNav, { click: false, highlight: true, pauseAfter: 2400 })
+              }
+              const statusPill = page.locator('.portal-nav__status-btn').first()
+              if (await statusPill.isVisible().catch(() => false)) {
+                await moveCursorTo(page, statusPill, { click: false, highlight: true, pauseAfter: 2200 })
+              }
+            }
+          } else if (scene.id === 's3-save-offline-pdfs') {
+            setupFn = async (page) => {
+              await signIn(page, DEMO_USERS.margaret.email)
+              await page.goto(`${BASE_URL}/member/resources`, { waitUntil: 'load' })
+            }
+            actionFn = async (page) => {
+              await page.waitForTimeout(900)
+              const roleLinks = await page.locator('.resources-card').evaluateAll((els) =>
+                els.map((el) => el.getAttribute('href')).filter(Boolean),
+              )
+              // Prefer evaluator/chair or whichever role page has a pinnable PDF button
+              const orderedLinks = [...roleLinks].sort((a, b) => {
+                const score = (href) =>
+                  href.includes('evaluator') ? 0 : href.includes('chair') ? 1 : 2
+                return score(a) - score(b)
+              })
+              let targetHref = orderedLinks[0]
+              for (const href of orderedLinks) {
+                const probe = await page.context().newPage()
+                try {
+                  await probe.goto(`${BASE_URL}${href}`, { waitUntil: 'load' })
+                  const count = await probe.locator('.pwa-pin-btn').count()
+                  if (count > 0) {
+                    targetHref = href
+                    break
+                  }
+                } finally {
+                  await probe.close()
+                }
+              }
+              const cardLink = page.locator(`.resources-card[href="${targetHref}"]`).first()
+              if (await cardLink.isVisible().catch(() => false)) {
+                await cardLink.scrollIntoViewIfNeeded().catch(() => {})
+                await moveCursorTo(page, cardLink, { click: true, pauseAfter: 1400 })
+              } else if (targetHref) {
+                await page.goto(`${BASE_URL}${targetHref}`, { waitUntil: 'load' })
+              }
+              await sanitizeNonDemoPii(page, demo.allowedMeetingThemes)
+              await injectOverlays(page, scene.callout)
+              const pinBtn = page.locator('.pwa-pin-btn').first()
+              if (await pinBtn.isVisible().catch(() => false)) {
+                await pinBtn.scrollIntoViewIfNeeded().catch(() => {})
+                await moveCursorTo(page, pinBtn, { click: true, pauseAfter: 2500 })
+              }
+            }
+          } else if (scene.id === 's4-offline-feedback-sync') {
+            const syntheticPack = {
+              version: 1,
+              syncedAt: new Date().toISOString(),
+              userId: demo.userIds.margaret,
+              isAdmin: false,
+              fullName: 'Margaret Reid',
+              upcomingMeetings: [
+                {
+                  id: 'guide-mtg-1',
+                  meeting_date: demo.upcomingDate,
+                  theme: 'Storytelling Night',
+                  agenda_notes: 'Doors open at 6:30pm',
+                  assignments: [
+                    {
+                      id: 'ga-1',
+                      role_name: 'Chairperson',
+                      member_id: demo.userIds.priya,
+                      assignee_name: 'Priya Nair',
+                      speech_title: null,
+                      speech_level: null,
+                      speech_length: null,
+                    },
+                    {
+                      id: 'ga-2',
+                      role_name: 'Speech 1',
+                      member_id: demo.userIds.david,
+                      assignee_name: 'David Grant',
+                      speech_title: 'Building Calm Habits',
+                      speech_level: 'F1',
+                      speech_length: '6 - 8 minutes',
+                    },
+                    {
+                      id: 'ga-3',
+                      role_name: 'Evaluator 1',
+                      member_id: demo.userIds.margaret,
+                      assignee_name: 'Margaret Reid',
+                      speech_title: null,
+                      speech_level: null,
+                      speech_length: null,
+                    },
+                  ],
+                },
+              ],
+              mySpeeches: [],
+              evaluatingSpeeches: [
+                {
+                  id: demo.davidSpeechId,
+                  title: 'Building Calm Habits',
+                  speech_date: demo.upcomingDate,
+                  pathway: 'F1',
+                  target_length: '6 - 8 minutes',
+                  speaker_name: 'David Grant',
+                  chair_intro: 'Sharing three simple ways to stay calm under pressure.',
+                  applied_purpose: null,
+                  applied_objective: null,
+                  applied_audience_confirmed: null,
+                  evaluation: null,
+                  shared_material: null,
+                  attachments: [],
+                },
+              ],
+              clubSpeeches: [
+                {
+                  id: demo.davidSpeechId,
+                  title: 'Building Calm Habits',
+                  speech_date: demo.upcomingDate,
+                  pathway: 'F1',
+                  speaker_name: 'David Grant',
+                  chair_intro: 'Sharing three simple ways to stay calm under pressure.',
+                  shared_material: null,
+                  attachments: [],
+                  my_notes: [],
+                },
+              ],
+              roles: [],
+              adminMeetings: null,
+            }
+            setupFn = async (page) => {
+              await page.goto(`${BASE_URL}/offline`, { waitUntil: 'load' })
+              await page.evaluate(async (p) => {
+                await new Promise((resolve, reject) => {
+                  const req = indexedDB.open('wsc-portal-offline', 1)
+                  req.onupgradeneeded = () => {
+                    const db = req.result
+                    if (!db.objectStoreNames.contains('meta')) {
+                      db.createObjectStore('meta', { keyPath: 'key' })
+                    }
+                    if (!db.objectStoreNames.contains('packs')) {
+                      db.createObjectStore('packs', { keyPath: 'userId' })
+                    }
+                    if (!db.objectStoreNames.contains('outbox')) {
+                      const outbox = db.createObjectStore('outbox', { keyPath: 'id' })
+                      outbox.createIndex('userId', 'userId', { unique: false })
+                    }
+                  }
+                  req.onsuccess = () => {
+                    const db = req.result
+                    const tx = db.transaction(['meta', 'packs', 'outbox'], 'readwrite')
+                    tx.objectStore('packs').clear()
+                    tx.objectStore('outbox').clear()
+                    tx.objectStore('meta').put({ key: 'activeUser', value: p.userId })
+                    tx.objectStore('packs').put(p)
+                    tx.oncomplete = () => {
+                      db.close()
+                      resolve()
+                    }
+                    tx.onerror = () => reject(tx.error)
+                  }
+                  req.onerror = () => reject(req.error)
+                })
+              }, syntheticPack)
+              await page.reload({ waitUntil: 'load' })
+            }
+            actionFn = async (page) => {
+              await page.waitForTimeout(1600)
+              const speechesBtn = page.getByRole('button', { name: 'Speeches' }).first()
+              if (await speechesBtn.isVisible().catch(() => false)) {
+                await moveCursorTo(page, speechesBtn, { click: true, pauseAfter: 1200 })
+              }
+              const noteBtn = page.getByRole('button', { name: /Leave encouragement note/i }).first()
+              if (await noteBtn.isVisible().catch(() => false)) {
+                await noteBtn.scrollIntoViewIfNeeded().catch(() => {})
+                await moveCursorTo(page, noteBtn, { click: true, pauseAfter: 700 })
+              }
+              const noteInput = page.locator('textarea').first()
+              if (await noteInput.isVisible().catch(() => false)) {
+                await moveCursorTo(page, noteInput, { click: true, pauseAfter: 250 })
+                await noteInput.type('Wonderful opening story and calm pacing!', { delay: 32 })
+              }
+              const saveBtn = page.getByRole('button', { name: /Save note to Pending Sync/i }).first()
+              if (await saveBtn.isVisible().catch(() => false)) {
+                await moveCursorTo(page, saveBtn, { click: true, pauseAfter: 1000 })
+              }
+              const pendingPill = page.getByRole('button', { name: /Pending sync \(1\)/i }).first()
+              if (await pendingPill.isVisible().catch(() => false)) {
+                await moveCursorTo(page, pendingPill, { click: true, pauseAfter: 3200 })
+              }
             }
           }
         }
@@ -881,6 +1163,8 @@ async function main() {
           setupFn,
           actionFn,
           allowedMeetingThemes: demo.allowedMeetingThemes,
+          userAgent: sceneUserAgent,
+          initScript: sceneInitScript,
         })
 
         recordedScenes.push({

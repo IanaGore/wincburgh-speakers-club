@@ -16,6 +16,7 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -287,6 +288,18 @@ async def main() -> None:
     tail_pause = float(data.get("tailPause", 0.55))
     pronunciations: dict[str, str] = data.get("pronunciations", {})
 
+    only_slugs: set[str] | None = None
+    for arg in sys.argv[1:]:
+        if arg.startswith("--only="):
+            raw = arg.split("=", 1)[1]
+            only_slugs = {s.strip() for s in raw.split(",") if s.strip()}
+
+    prev_manifest_by_slug: dict[str, dict] = {}
+    if only_slugs and AUDIO_MANIFEST_PATH.exists():
+        prev_data = json.loads(AUDIO_MANIFEST_PATH.read_text(encoding="utf-8"))
+        for prev_ch in prev_data.get("chapters", []):
+            prev_manifest_by_slug[prev_ch["slug"]] = prev_ch
+
     kokoro = None
     if engine == "kokoro":
         from kokoro_onnx import Kokoro
@@ -312,6 +325,19 @@ async def main() -> None:
 
     for chapter in data["chapters"]:
         slug = chapter["slug"]
+
+        if only_slugs and slug not in only_slugs and slug in prev_manifest_by_slug:
+            reused = prev_manifest_by_slug[slug]
+            manifest["chapters"].append(reused)
+            transcripts[slug] = []
+            for s in reused.get("scenes", []):
+                transcripts[slug].append({"label": s["label"], "text": s["narration"]})
+                transcripts["full-tour"].append(
+                    {"label": f"Ch. {chapter['number']} · {s['label']}", "text": s["narration"]}
+                )
+            print(f"  [reused] {slug} ({len(reused.get('scenes', []))} scenes)")
+            continue
+
         chapter_dir = AUDIO_DIR / slug
         chapter_dir.mkdir(parents=True, exist_ok=True)
 

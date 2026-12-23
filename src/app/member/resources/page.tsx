@@ -27,7 +27,8 @@ export default async function MemberResourcesPage() {
             <h2 id="video-guide-heading">Member Portal Video Guide</h2>
             <p>
               Short, calm guides covering logging in, volunteering, tracking ASC speeches,
-              uploading scripts safely, and leaving private feedback — all with English captions.
+              uploading scripts safely, leaving private feedback, and installing the phone app
+              with offline support — all with English captions.
             </p>
           </div>
           <Link href="/member/resources/guide" className="resources-guide-card__cta">
