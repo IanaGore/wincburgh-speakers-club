@@ -1,6 +1,6 @@
 # Member Portal Video Guide Pipeline
 
-Repeatable local pipeline for generating Winchburgh Speakers Club's 6 bite-sized instructional chapters plus the stitched **Complete Member Tour** (`full-tour`), synced WebVTT closed captions, and poster thumbnails, then uploading them to the private Supabase Storage bucket `portal-guides`.
+Repeatable local pipeline for generating Winchburgh Speakers Club's 7 bite-sized instructional chapters plus the stitched **Complete Member Tour** (`full-tour`), synced WebVTT closed captions, and poster thumbnails, then uploading them to the private Supabase Storage bucket `portal-guides`.
 
 > **Privacy note:** Recording always runs against freshly seeded synthetic `@guide.test` accounts (`Margaret Reid`, `David Grant`, `Priya Nair`) and masks any non-demo rows in the DOM so zero real club member names, emails, or speeches ever appear in rendered videos. All synthetic data is deleted in a `finally` block.
 
@@ -39,11 +39,11 @@ Repeatable local pipeline for generating Winchburgh Speakers Club's 6 bite-sized
    ```bash
    .venv-video-guide/bin/python scripts/video-guide/generate_audio.py
    ```
-3. Record all 6 chapters with smooth cursor, highlight rings, and mobile phone frames:
+3. Record all 7 chapters with smooth cursor, highlight rings, and mobile phone frames:
    ```bash
    node scripts/video-guide/record_chapters.mjs
    ```
-   *(Pass `--only=<slug>` to re-record a single chapter.)*
+   *(Pass `--only=<slug1,slug2>` to regenerate/re-record specific chapters while reusing the rest.)*
 4. Assemble branded intro/outro cards, mux H.264 MP4s, stitch `full-tour`, export to `exports/video-guide/` (gitignored), update `src/lib/video-guide-durations.json`, and upload to Supabase Storage `portal-guides`:
    ```bash
    node scripts/video-guide/assemble_and_upload.mjs

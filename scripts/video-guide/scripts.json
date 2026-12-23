@@ -8,7 +8,10 @@
   "pronunciations": {
     "Winchburgh": "Winchborough",
     "ASC": "A S C",
-    "E.E.C.": "E E C"
+    "E.E.C.": "E E C",
+    "iOS": "I O S",
+    "PDF": "P D F",
+    "PDFs": "P D Fs"
   },
   "chapters": [
     {
@@ -265,7 +268,64 @@
           "viewport": "desktop",
           "beats": [
             { "text": "Open any role card for step-by-step tips, timing guidance, and handy templates.", "pauseAfter": 0.6 },
-            { "text": "Every guide prints cleanly onto one sheet if you like having paper notes beside you.", "pauseAfter": 0.7 },
+            { "text": "Every guide prints cleanly onto one sheet if you like having paper notes beside you.", "pauseAfter": 0.6 },
+            { "text": "And on your phone, you can tap Save for offline next to any PDF sheet to keep a copy ready for club night.", "pauseAfter": 0.55 }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "07-installing-and-using-the-phone-app",
+      "number": 7,
+      "title": "Installing & Using the Phone App",
+      "subtitle": "Add the portal to your home screen and stay ready when venue Wi-Fi drops",
+      "scenes": [
+        {
+          "id": "s1-install-iphone",
+          "label": "Installing on iPhone",
+          "callout": "Safari Share → Add to Home Screen",
+          "viewport": "mobile",
+          "beats": [
+            { "text": "You can install the Winchburgh portal straight onto your phone — no app store needed.", "pauseAfter": 0.65 },
+            { "text": "On iPhone, open the portal in Safari or Chrome and tap the Share button.", "pauseAfter": 0.6 },
+            { "text": "Choose Add to Home Screen, then tap Add.", "pauseAfter": 0.6 },
+            { "text": "The first time you open the new Winchburgh icon, sign in once and you'll stay signed in afterwards.", "pauseAfter": 0.6 },
+            { "text": "You can always find these steps again inside your Profile.", "pauseAfter": 0.5 }
+          ]
+        },
+        {
+          "id": "s2-install-android",
+          "label": "Installing on Android & navigation",
+          "callout": "Tap Install app & use the bottom bar",
+          "viewport": "mobile",
+          "beats": [
+            { "text": "On Android in Chrome, it's even quicker.", "pauseAfter": 0.55 },
+            { "text": "Just tap the Install app button on your Dashboard or in Profile for a one-tap install.", "pauseAfter": 0.65 },
+            { "text": "Once open on your phone, the bottom tab bar keeps Dashboard, Speeches, Resources, and Profile right under your thumb.", "pauseAfter": 0.65 },
+            { "text": "And the small status pill at the top shows whether you're online, offline, or have saved notes waiting to sync.", "pauseAfter": 0.5 }
+          ]
+        },
+        {
+          "id": "s3-save-offline-pdfs",
+          "label": "Saving role PDFs for offline",
+          "callout": "Tap Save for offline on any role PDF",
+          "viewport": "mobile",
+          "beats": [
+            { "text": "Every time you open the app online, your upcoming meetings, speeches, and text role guides are saved automatically.", "pauseAfter": 0.65 },
+            { "text": "If you'd also like a PDF sheet in the meeting room, tap Resources in the bottom bar and open your role.", "pauseAfter": 0.65 },
+            { "text": "Tap Save for offline next to any PDF — it switches to Saved offline, ready whenever you need it.", "pauseAfter": 0.5 }
+          ]
+        },
+        {
+          "id": "s4-offline-feedback-sync",
+          "label": "Club-night offline notes & auto-sync",
+          "callout": "Draft notes offline — auto-syncs later",
+          "viewport": "mobile",
+          "beats": [
+            { "text": "If the venue Wi-Fi drops or turns sluggish, the app switches quickly to your saved Meeting Pack.", "pauseAfter": 0.65 },
+            { "text": "You can still check tonight's agenda, then tap Speeches to write an evaluation or encouragement note.", "pauseAfter": 0.65 },
+            { "text": "Your note saves safely to Pending Sync on your phone — tap the pill at the top anytime to review or edit drafts.", "pauseAfter": 0.65 },
+            { "text": "As soon as signal returns, everything sends automatically in the background.", "pauseAfter": 0.7 },
             { "text": "Thanks so much for watching — and enjoy your time with Winchburgh Speakers Club.", "pauseAfter": 0.6 }
           ]
         }

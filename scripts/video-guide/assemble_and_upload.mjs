@@ -21,7 +21,7 @@ const EXPORTS_DIR = path.join(ROOT, 'exports', 'video-guide')
 const WORK_DIR = path.join(EXPORTS_DIR, 'work')
 const CARDS_DIR = path.join(WORK_DIR, 'cards')
 const SEGMENTS_DIR = path.join(WORK_DIR, 'segments')
-const SPOTCHECK_DIR = '/Users/iangore/.gemini/antigravity/brain/c3028fba-582c-45db-bdfa-b3e93195ce85/scratch/video-guide-frames'
+const SPOTCHECK_DIR = '/Users/iangore/.gemini/antigravity/brain/87bbce3b-5549-4d9d-b8aa-41f4a6a94a2e/scratch/video-guide-frames'
 const VIDEO_MANIFEST_PATH = path.join(WORK_DIR, 'video-manifest.json')
 const DURATIONS_PATH = path.join(ROOT, 'src', 'lib', 'video-guide-durations.json')
 
@@ -314,7 +314,7 @@ async function main() {
       buildIntroHtml({
         eyebrow: 'Complete Member Tour',
         title: 'Your Winchburgh Speakers Club Portal',
-        subtitle: 'Six calm, bite-sized chapters from signing in to sharing private feedback',
+        subtitle: 'Seven calm, bite-sized chapters from signing in to installing the phone app',
       }),
       tourIntroPng,
     )
@@ -406,7 +406,7 @@ async function main() {
       }
       console.log(`  ↑ Uploaded ${target.slug} (.mp4, .vtt, .jpg)`)
     }
-    console.log('\nAll 7 video guides uploaded to private bucket portal-guides!')
+    console.log(`\nAll ${uploadTargets.length} video guides uploaded to private bucket portal-guides!`)
   } finally {
     await browser.close()
   }

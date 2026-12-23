@@ -74,7 +74,23 @@
     },
     {
       "label": "Ch. 6 \u00b7 Reading or printing a role sheet",
-      "text": "Open any role card for step-by-step tips, timing guidance, and handy templates. Every guide prints cleanly onto one sheet if you like having paper notes beside you. Thanks so much for watching \u2014 and enjoy your time with Winchburgh Speakers Club."
+      "text": "Open any role card for step-by-step tips, timing guidance, and handy templates. Every guide prints cleanly onto one sheet if you like having paper notes beside you. And on your phone, you can tap Save for offline next to any PDF sheet to keep a copy ready for club night."
+    },
+    {
+      "label": "Ch. 7 \u00b7 Installing on iPhone",
+      "text": "You can install the Winchburgh portal straight onto your phone \u2014 no app store needed. On iPhone, open the portal in Safari or Chrome and tap the Share button. Choose Add to Home Screen, then tap Add. The first time you open the new Winchburgh icon, sign in once and you'll stay signed in afterwards. You can always find these steps again inside your Profile."
+    },
+    {
+      "label": "Ch. 7 \u00b7 Installing on Android & navigation",
+      "text": "On Android in Chrome, it's even quicker. Just tap the Install app button on your Dashboard or in Profile for a one-tap install. Once open on your phone, the bottom tab bar keeps Dashboard, Speeches, Resources, and Profile right under your thumb. And the small status pill at the top shows whether you're online, offline, or have saved notes waiting to sync."
+    },
+    {
+      "label": "Ch. 7 \u00b7 Saving role PDFs for offline",
+      "text": "Every time you open the app online, your upcoming meetings, speeches, and text role guides are saved automatically. If you'd also like a PDF sheet in the meeting room, tap Resources in the bottom bar and open your role. Tap Save for offline next to any PDF \u2014 it switches to Saved offline, ready whenever you need it."
+    },
+    {
+      "label": "Ch. 7 \u00b7 Club-night offline notes & auto-sync",
+      "text": "If the venue Wi-Fi drops or turns sluggish, the app switches quickly to your saved Meeting Pack. You can still check tonight's agenda, then tap Speeches to write an evaluation or encouragement note. Your note saves safely to Pending Sync on your phone \u2014 tap the pill at the top anytime to review or edit drafts. As soon as signal returns, everything sends automatically in the background. Thanks so much for watching \u2014 and enjoy your time with Winchburgh Speakers Club."
     }
   ],
   "01-logging-in-and-profile": [
@@ -162,7 +178,25 @@
     },
     {
       "label": "Reading or printing a role sheet",
-      "text": "Open any role card for step-by-step tips, timing guidance, and handy templates. Every guide prints cleanly onto one sheet if you like having paper notes beside you. Thanks so much for watching \u2014 and enjoy your time with Winchburgh Speakers Club."
+      "text": "Open any role card for step-by-step tips, timing guidance, and handy templates. Every guide prints cleanly onto one sheet if you like having paper notes beside you. And on your phone, you can tap Save for offline next to any PDF sheet to keep a copy ready for club night."
+    }
+  ],
+  "07-installing-and-using-the-phone-app": [
+    {
+      "label": "Installing on iPhone",
+      "text": "You can install the Winchburgh portal straight onto your phone \u2014 no app store needed. On iPhone, open the portal in Safari or Chrome and tap the Share button. Choose Add to Home Screen, then tap Add. The first time you open the new Winchburgh icon, sign in once and you'll stay signed in afterwards. You can always find these steps again inside your Profile."
+    },
+    {
+      "label": "Installing on Android & navigation",
+      "text": "On Android in Chrome, it's even quicker. Just tap the Install app button on your Dashboard or in Profile for a one-tap install. Once open on your phone, the bottom tab bar keeps Dashboard, Speeches, Resources, and Profile right under your thumb. And the small status pill at the top shows whether you're online, offline, or have saved notes waiting to sync."
+    },
+    {
+      "label": "Saving role PDFs for offline",
+      "text": "Every time you open the app online, your upcoming meetings, speeches, and text role guides are saved automatically. If you'd also like a PDF sheet in the meeting room, tap Resources in the bottom bar and open your role. Tap Save for offline next to any PDF \u2014 it switches to Saved offline, ready whenever you need it."
+    },
+    {
+      "label": "Club-night offline notes & auto-sync",
+      "text": "If the venue Wi-Fi drops or turns sluggish, the app switches quickly to your saved Meeting Pack. You can still check tonight's agenda, then tap Speeches to write an evaluation or encouragement note. Your note saves safely to Pending Sync on your phone \u2014 tap the pill at the top anytime to review or edit drafts. As soon as signal returns, everything sends automatically in the background. Thanks so much for watching \u2014 and enjoy your time with Winchburgh Speakers Club."
     }
   ]
 }

@@ -6,8 +6,8 @@ import {
 } from '../video-guides'
 
 describe('video-guides catalogue', () => {
-  it('defines all 7 canonical guide entries with safe storage paths', () => {
-    expect(VIDEO_GUIDES).toHaveLength(7)
+  it('defines all 8 canonical guide entries with safe storage paths', () => {
+    expect(VIDEO_GUIDES).toHaveLength(8)
     expect(VIDEO_GUIDES.map((g) => g.slug)).toEqual([
       'full-tour',
       '01-logging-in-and-profile',
@@ -16,6 +16,7 @@ describe('video-guides catalogue', () => {
       '04-private-speech-uploads-and-paper-slips',
       '05-giving-and-reading-private-feedback',
       '06-role-guides-and-resources',
+      '07-installing-and-using-the-phone-app',
     ])
 
     for (const guide of VIDEO_GUIDES) {

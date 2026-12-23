@@ -11,6 +11,7 @@ export type VideoGuideSlug =
   | '04-private-speech-uploads-and-paper-slips'
   | '05-giving-and-reading-private-feedback'
   | '06-role-guides-and-resources'
+  | '07-installing-and-using-the-phone-app'
 
 export interface TranscriptCue {
   label: string
@@ -57,9 +58,9 @@ export const VIDEO_GUIDES: readonly VideoGuide[] = [
     title: 'Complete Member Tour',
     shortTitle: 'Full Tour',
     summary:
-      'A calm, step-by-step tour of everything inside the Winchburgh Speakers Club member portal — from signing in to uploading speeches and exchanging private feedback.',
+      'A calm, step-by-step tour of everything inside the Winchburgh Speakers Club member portal — from signing in and uploading speeches to installing the phone app and exchanging feedback offline.',
     keyTakeaways: [
-      'Covers every core member workflow across all six bite-sized chapters in one smooth video.',
+      'Covers every core member workflow across all seven bite-sized chapters in one smooth video.',
       'Designed to be watched at your own pace with closed captions and plain-English explanations.',
       'You can jump straight to any individual chapter from the playlist whenever you need a quick refresher.',
     ],
@@ -145,10 +146,24 @@ export const VIDEO_GUIDES: readonly VideoGuide[] = [
     keyTakeaways: [
       'Open Role Resources to browse step-by-step preparation sheets and downloadable templates for each role.',
       'When you are drawn for a role by email, the message links directly to the matching role guide.',
-      'Role guides are formatted cleanly so you can print a one-page sheet before a meeting if you prefer paper.',
+      'Print a clean one-page sheet before a meeting, or tap “Save for offline” on any PDF to keep it on your phone.',
     ],
     relatedHref: '/member/resources',
     relatedLabel: 'Browse Role Resources →',
+  }),
+  makeGuide('07-installing-and-using-the-phone-app', {
+    number: 7,
+    title: '7. Installing & Using the Phone App',
+    shortTitle: 'Phone App & Offline',
+    summary:
+      'How to install the Winchburgh portal on your iPhone or Android home screen (no app store needed), save role PDFs for offline use, and draft feedback even when venue Wi-Fi drops.',
+    keyTakeaways: [
+      'On iPhone use Share → Add to Home Screen; on Android tap “Install app” on your Dashboard or Profile.',
+      'Upcoming meetings, speeches, and text role guides cache automatically — plus tap “Save for offline” on any role PDF.',
+      'If Wi-Fi drops at a meeting, notes and evaluations save safely to Pending Sync and send automatically once signal returns.',
+    ],
+    relatedHref: '/member/profile',
+    relatedLabel: 'Open Install Guide →',
   }),
 ]
 
