@@ -6,16 +6,24 @@ import { getPathwayLabel } from '@/lib/pathways'
 import { formatBytes } from '@/lib/speech-uploads'
 import { addAudienceNote, deleteAudienceNote } from './actions'
 import { fmtDate, type ClubSpeechForAudienceItem } from './types'
+import { usePwa } from '@/components/pwa/PwaProvider'
+import { SUBMIT_TIMEOUT_MS, raceWithTimeout } from '@/lib/pwa/sync-engine'
 
 function AudienceSpeechRow({ speech }: { speech: ClubSpeechForAudienceItem }) {
   const router = useRouter()
+  const pwa = usePwa()
   const [open, setOpen] = useState(false)
   const [note, setNote] = useState('')
   const [suggestion, setSuggestion] = useState('')
   const [isAnonymous, setIsAnonymous] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [sent, setSent] = useState(false)
+  const [sent, setSent] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
+
+  const queuedNotes = (pwa?.pendingItems ?? []).filter(
+    i => i.kind === 'audience_note' && i.speechId === speech.id,
+  )
+  const isOffline = pwa?.connectionStatus === 'offline'
 
   const hasClubMaterial = Boolean(
     speech.shared_material?.script_text ||
@@ -23,10 +31,36 @@ function AudienceSpeechRow({ speech }: { speech: ClubSpeechForAudienceItem }) {
       speech.shared_attachments.length > 0,
   )
 
+  async function queueDraft() {
+    if (!pwa) return false
+    await pwa.enqueueAudienceNote({
+      speechId: speech.id,
+      speechTitle: speech.title,
+      speakerName: speech.speaker_name,
+      payload: {
+        note: note.trim(),
+        suggestion: suggestion.trim() || null,
+        is_anonymous: isAnonymous,
+      },
+    })
+    setNote('')
+    setSuggestion('')
+    setIsAnonymous(false)
+    setOpen(false)
+    setSent('Saved to Pending Sync — will send automatically when signal returns')
+    setTimeout(() => setSent(null), 5000)
+    return true
+  }
+
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setError(null)
-    setSent(false)
+    setSent(null)
+
+    if (!note.trim()) {
+      setError('Please share what worked well before sending.')
+      return
+    }
 
     const fd = new FormData()
     fd.set('speech_id', speech.id)
@@ -35,8 +69,12 @@ function AudienceSpeechRow({ speech }: { speech: ClubSpeechForAudienceItem }) {
     if (isAnonymous) fd.set('is_anonymous', 'true')
 
     startTransition(async () => {
+      if (pwa && typeof navigator !== 'undefined' && !navigator.onLine) {
+        await queueDraft()
+        return
+      }
       try {
-        const res = await addAudienceNote(fd)
+        const res = await raceWithTimeout(addAudienceNote(fd), SUBMIT_TIMEOUT_MS)
         if (res?.error) {
           setError(res.error)
           return
@@ -45,11 +83,14 @@ function AudienceSpeechRow({ speech }: { speech: ClubSpeechForAudienceItem }) {
         setSuggestion('')
         setIsAnonymous(false)
         setOpen(false)
-        setSent(true)
+        setSent('✓ Sent privately')
         router.refresh()
-        setTimeout(() => setSent(false), 3500)
+        setTimeout(() => setSent(null), 3500)
       } catch {
-        setError('Could not send your note. Please try again.')
+        const queued = await queueDraft()
+        if (!queued) {
+          setError('Could not send your note. Please try again.')
+        }
       }
     })
   }
@@ -86,8 +127,17 @@ function AudienceSpeechRow({ speech }: { speech: ClubSpeechForAudienceItem }) {
         <div className="speech-card__actions">
           {sent && (
             <span role="status" className="speech-feedback-form__saved">
-              ✓ Sent privately
+              {sent}
             </span>
+          )}
+          {queuedNotes.length > 0 && pwa && (
+            <button
+              type="button"
+              className="pwa-status-pill pwa-status-pill--pending"
+              onClick={pwa.openPendingDrawer}
+            >
+              Pending sync ({queuedNotes.length})
+            </button>
           )}
           <button
             type="button"
@@ -115,6 +165,9 @@ function AudienceSpeechRow({ speech }: { speech: ClubSpeechForAudienceItem }) {
                       Download {file.file_name}
                     </a>
                     <span className="speech-file-item__size">{formatBytes(file.size_bytes)}</span>
+                    {isOffline && (
+                      <span className="pwa-inline-badge">Available online</span>
+                    )}
                   </div>
                 </li>
               ))}

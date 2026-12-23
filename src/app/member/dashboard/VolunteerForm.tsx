@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react'
 import { getFaro } from '@/lib/faro'
 import { GENERAL_PATHWAY_CODE, GENERAL_PATHWAY_LABEL, getPathwayOptGroups } from '@/lib/pathways'
+import { usePwa } from '@/components/pwa/PwaProvider'
 
 interface Assignment {
   id: string
@@ -30,14 +31,25 @@ export default function VolunteerForm({
 }: VolunteerFormProps) {
   const [showSpeechForm, setShowSpeechForm] = useState(false)
   const [showAssignOther, setShowAssignOther] = useState(false)
+  const [offlineMsg, setOfflineMsg] = useState<string | null>(null)
   const [, startTransition] = useTransition()
+  const pwa = usePwa()
 
   const isSpeech = assignment.role_name.startsWith('Speech') || assignment.role_name.startsWith('Speaker')
 
   function handleVolunteer(formData: FormData) {
+    setOfflineMsg(null)
+    if ((typeof navigator !== 'undefined' && !navigator.onLine) || pwa?.connectionStatus === 'offline') {
+      setOfflineMsg("You're offline — volunteering requires a connection.")
+      return
+    }
     startTransition(async () => {
-      await actionFn(formData)
-      getFaro()?.api.pushEvent('volunteer_claimed', { meetingId, roleId: assignment.id })
+      try {
+        await actionFn(formData)
+        getFaro()?.api.pushEvent('volunteer_claimed', { meetingId, roleId: assignment.id })
+      } catch {
+        setOfflineMsg("Could not reach the server — please try again when connected.")
+      }
     })
   }
 
@@ -121,6 +133,11 @@ export default function VolunteerForm({
         >
           Assign to member
         </button>
+        {offlineMsg && (
+          <p role="alert" className="pwa-inline-offline-note" style={{ margin: '0.25rem 0 0' }}>
+            {offlineMsg}
+          </p>
+        )}
       </div>
     )
   }

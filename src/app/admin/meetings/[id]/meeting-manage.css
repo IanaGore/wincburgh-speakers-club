@@ -41,20 +41,20 @@
 
 .meeting-manage__roles-card {
   flex: 2;
-  min-width: 400px;
-  padding: 2rem;
+  min-width: min(100%, 400px);
+  padding: clamp(1rem, 4vw, 2rem);
 }
 
 .meeting-manage__sidebar {
   flex: 1;
-  min-width: 300px;
+  min-width: min(100%, 300px);
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
 }
 
 .meeting-manage__card {
-  padding: 2rem;
+  padding: clamp(1rem, 4vw, 2rem);
   height: fit-content;
 }
 

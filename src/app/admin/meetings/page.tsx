@@ -16,7 +16,7 @@ export default async function AdminMeetingsPage() {
 
       <div style={{ display: 'flex', gap: '2rem', flexWrap: 'wrap' }}>
         {/* Create Meeting Form */}
-        <div className="wsc-card" style={{ flex: '1', minWidth: '300px', padding: '2rem', height: 'fit-content' }}>
+        <div className="wsc-card" style={{ flex: '1 1 280px', minWidth: 'min(100%, 300px)', padding: 'clamp(1.2rem, 4vw, 2rem)', height: 'fit-content' }}>
           <h2 style={{ fontFamily: 'var(--serif)', fontWeight: 500, fontSize: 20, margin: '0 0 1.5rem', color: 'var(--ink)' }}>Create New Meeting</h2>
           <form action={createMeeting} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
@@ -37,7 +37,7 @@ export default async function AdminMeetingsPage() {
         </div>
 
         {/* List of Meetings */}
-        <div style={{ flex: '2', minWidth: '400px' }}>
+        <div style={{ flex: '2 1 320px', minWidth: 'min(100%, 400px)' }}>
           <h2 style={{ fontFamily: 'var(--serif)', fontWeight: 500, fontSize: 20, margin: '0 0 1.5rem', color: 'var(--ink)' }}>Upcoming Meetings</h2>
 
           {meetings?.length === 0 ? (

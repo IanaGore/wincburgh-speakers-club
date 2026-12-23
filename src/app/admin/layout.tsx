@@ -1,4 +1,5 @@
 import PortalNav from '@/components/PortalNav'
+import PwaProvider from '@/components/pwa/PwaProvider'
 import { createClient } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import '../portal.css'
@@ -11,7 +12,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('full_name, is_admin')
+    .select('full_name, avatar_url, is_admin')
     .eq('id', user.id)
     .single()
 
@@ -30,11 +31,18 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   }
 
   return (
-    <div className="portal-root" style={{ minHeight: '100vh', background: 'var(--paper)', fontFamily: 'var(--sans)' }}>
-      <PortalNav isAdminView={true} />
-      <main id="main-content" style={{ padding: '40px clamp(24px, 4vw, 72px)' }}>
-        {children}
-      </main>
-    </div>
+    <PwaProvider userId={user.id} isAdmin={true} fullName={profile.full_name}>
+      <div className="portal-root" style={{ minHeight: '100vh', background: 'var(--paper)', fontFamily: 'var(--sans)' }}>
+        <PortalNav
+          isAdminView={true}
+          isAdmin={true}
+          fullName={profile.full_name}
+          avatarUrl={profile.avatar_url}
+        />
+        <main id="main-content" className="admin-main">
+          {children}
+        </main>
+      </div>
+    </PwaProvider>
   )
 }

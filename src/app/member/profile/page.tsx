@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { updateProfile } from './actions'
 import { getPathwayLabel } from '@/lib/pathways'
+import InstallAppCard from '@/components/pwa/InstallAppCard'
 
 export default async function ProfilePage() {
   const supabase = await createClient()
@@ -226,6 +227,8 @@ export default async function ProfilePage() {
         </div>
 
       </div>
+
+      <InstallAppCard />
     </main>
   )
 }

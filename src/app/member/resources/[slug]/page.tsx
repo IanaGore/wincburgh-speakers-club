@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { createClient } from '@/utils/supabase/server'
 import PrintButton from './PrintButton'
+import PinPdfButton from './PinPdfButton'
 import '../resources.css'
 
 export default async function RoleResourcesPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -46,18 +47,24 @@ export default async function RoleResourcesPage({ params }: { params: Promise<{ 
                   <ul className="resources-files">
                     {(resource.role_resource_files ?? [])
                       .toSorted((a, b) => a.sort_order - b.sort_order)
-                      .map((f) => (
-                        <li key={f.id}>
-                          <a
-                            href={supabase.storage.from('site-media').getPublicUrl(f.storage_path).data.publicUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            📎 {f.file_name}
-                          </a>
-                          {f.size ? <span>{Math.max(1, Math.round(f.size / 1024))} KB</span> : null}
-                        </li>
-                      ))}
+                      .map((f) => {
+                        const publicUrl = supabase.storage
+                          .from('site-media')
+                          .getPublicUrl(f.storage_path).data.publicUrl
+                        return (
+                          <li key={f.id} style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
+                            <a
+                              href={publicUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              📎 {f.file_name}
+                            </a>
+                            {f.size ? <span>{Math.max(1, Math.round(f.size / 1024))} KB</span> : null}
+                            <PinPdfButton url={publicUrl} fileName={f.file_name} />
+                          </li>
+                        )
+                      })}
                   </ul>
                 </div>
               )}

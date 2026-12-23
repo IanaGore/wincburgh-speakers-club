@@ -23,7 +23,7 @@ import {
   type AttachmentKind,
   type MaterialVisibility,
 } from '@/lib/speech-uploads'
-import { sendSpeechFeedbackNotification } from '@/lib/email'
+import { addAudienceNoteCore, saveEvaluationCore } from '@/lib/speech-feedback'
 
 export type SpeechActionResult = {
   ok?: boolean
@@ -69,46 +69,6 @@ function revalidateSpeechPaths(memberId?: string, meetingId?: string | null) {
   if (meetingId) {
     revalidatePath(`/admin/meetings/${meetingId}`)
     revalidatePath(`/admin/meetings/${meetingId}/summary`)
-  }
-}
-
-async function notifySpeakerSafely(params: {
-  speakerId: string
-  speechId: string
-  speechTitle: string
-  feedbackType: 'evaluation' | 'audience_note'
-  authorLabel: string
-}) {
-  try {
-    const admin = createServiceClient()
-    const { data: speakerProfile } = await admin
-      .from('profiles')
-      .select('full_name, contact_email, notify_speech_feedback')
-      .eq('id', params.speakerId)
-      .maybeSingle()
-
-    if (!speakerProfile || speakerProfile.notify_speech_feedback === false) {
-      return
-    }
-
-    let recipientEmail = speakerProfile.contact_email?.trim() || ''
-    if (!recipientEmail) {
-      const { data: authUser } = await admin.auth.admin.getUserById(params.speakerId)
-      recipientEmail = authUser.user?.email?.trim() || ''
-    }
-
-    if (!recipientEmail) return
-
-    await sendSpeechFeedbackNotification({
-      to: recipientEmail,
-      speakerName: speakerProfile.full_name || 'Member',
-      speechTitle: params.speechTitle,
-      speechId: params.speechId,
-      feedbackType: params.feedbackType,
-      authorLabel: params.authorLabel,
-    })
-  } catch (err) {
-    console.error('Feedback notification error (non-blocking):', err)
   }
 }
 
@@ -803,107 +763,16 @@ export async function deleteAttachment(formData: FormData): Promise<SpeechAction
 }
 
 export async function saveEvaluation(formData: FormData): Promise<SpeechActionResult> {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-
-  if (!user) return { error: 'You must be signed in.' }
-
-  const speechId = String(formData.get('speech_id') ?? '').trim()
-  const strengths = String(formData.get('evaluation_strengths') ?? '').trim() || null
-  const improvements = String(formData.get('evaluation_improvements') ?? '').trim() || null
-  const nextFocus = String(formData.get('evaluation_next_focus') ?? '').trim() || null
-  const rawNotes = String(formData.get('feedback_notes') ?? '').trim() || null
-  const rawOutcome = String(formData.get('evaluation_outcome') ?? '').trim()
-  const rawAppliedConfirmed = String(formData.get('applied_audience_confirmed') ?? '').trim()
-
-  if (!speechId) return { error: 'Missing speech identifier.' }
-  if (strengths && strengths.length > 4000) {
-    return { error: 'Strengths must be 4,000 characters or fewer.' }
-  }
-  if (improvements && improvements.length > 4000) {
-    return { error: 'Improvements must be 4,000 characters or fewer.' }
-  }
-  if (nextFocus && nextFocus.length > 500) {
-    return { error: 'Next-level focus must be 500 characters or fewer.' }
-  }
-  if (rawNotes && rawNotes.length > 4000) {
-    return { error: 'Additional notes must be 4,000 characters or fewer.' }
-  }
-  if (rawOutcome && rawOutcome !== 'passed' && rawOutcome !== 'retry') {
-    return { error: 'Invalid evaluation outcome.' }
-  }
-  if (rawAppliedConfirmed && !isValidAppliedConfirmation(rawAppliedConfirmed)) {
-    return { error: 'Invalid audience confirmation value.' }
-  }
-  if (!strengths && !improvements && !nextFocus && !rawNotes) {
-    return { error: 'Please enter feedback before saving.' }
-  }
-
-  const { data: speech, error: fetchError } = await supabase
-    .from('speeches')
-    .select('id, member_id, evaluator_id, title, pathway, status')
-    .eq('id', speechId)
-    .eq('evaluator_id', user.id)
-    .single()
-
-  if (fetchError || !speech) {
-    return { error: 'Assigned speech not found.' }
-  }
-
-  const outcome =
-    requiresEvaluatorPass(speech.pathway) &&
-    (rawOutcome === 'passed' || rawOutcome === 'retry')
-      ? rawOutcome
-      : null
-  const nowIso = new Date().toISOString()
-
-  const { error } = await supabase.from('speech_evaluations').upsert(
-    {
-      speech_id: speechId,
-      evaluator_id: user.id,
-      strengths,
-      improvements,
-      next_focus: nextFocus,
-      additional_notes: rawNotes,
-      outcome,
-      evaluated_at: nowIso,
-      speaker_seen_at: null,
-      updated_at: nowIso,
-    },
-    { onConflict: 'speech_id' },
-  )
-
-  if (error) {
-    console.error('Save evaluation error:', error)
-    return { error: 'Failed to save evaluation. Please try again.' }
-  }
-
-  if (isAppliedCode(speech.pathway) && rawAppliedConfirmed) {
-    await supabase
-      .from('speeches')
-      .update({
-        applied_audience_confirmed: rawAppliedConfirmed,
-        updated_at: nowIso,
-      })
-      .eq('id', speechId)
-      .eq('evaluator_id', user.id)
-  }
-
-  const { data: evalProfile } = await supabase
-    .from('profiles')
-    .select('full_name')
-    .eq('id', user.id)
-    .maybeSingle()
-
-  await notifySpeakerSafely({
-    speakerId: speech.member_id,
-    speechId: speech.id,
-    speechTitle: speech.title,
-    feedbackType: 'evaluation',
-    authorLabel: evalProfile?.full_name || 'Your evaluator',
+  const res = await saveEvaluationCore({
+    speechId: String(formData.get('speech_id') ?? ''),
+    strengths: String(formData.get('evaluation_strengths') ?? ''),
+    improvements: String(formData.get('evaluation_improvements') ?? ''),
+    nextFocus: String(formData.get('evaluation_next_focus') ?? ''),
+    additionalNotes: String(formData.get('feedback_notes') ?? ''),
+    outcome: String(formData.get('evaluation_outcome') ?? ''),
+    appliedAudienceConfirmed: String(formData.get('applied_audience_confirmed') ?? ''),
   })
-
-  revalidateSpeechPaths(speech.member_id)
+  if (res.error) return { error: res.error }
   return { ok: true }
 }
 
@@ -915,70 +784,14 @@ export async function addFeedback(formData: FormData) {
 }
 
 export async function addAudienceNote(formData: FormData): Promise<SpeechActionResult> {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-
-  if (!user) return { error: 'You must be signed in.' }
-
-  const speechId = String(formData.get('speech_id') ?? '').trim()
-  const note = String(formData.get('note') ?? '').trim()
-  const suggestion = String(formData.get('suggestion') ?? '').trim() || null
   const isAnonymousRaw = formData.get('is_anonymous')
-  const isAnonymous = isAnonymousRaw === 'on' || isAnonymousRaw === 'true'
-
-  if (!speechId) return { error: 'Missing speech identifier.' }
-  if (!note) return { error: 'Please share what worked well before sending.' }
-  if (note.length > 500) return { error: 'Your note must be 500 characters or fewer.' }
-  if (suggestion && suggestion.length > 500) {
-    return { error: 'Your suggestion must be 500 characters or fewer.' }
-  }
-
-  const { data: speech, error: fetchError } = await supabase
-    .from('speeches')
-    .select('id, member_id, title')
-    .eq('id', speechId)
-    .single()
-
-  if (fetchError || !speech) {
-    return { error: 'Speech not found.' }
-  }
-  if (speech.member_id === user.id) {
-    return { error: 'Use Private Prep & Reflection for notes on your own speech.' }
-  }
-
-  const { error } = await supabase.from('speech_audience_notes').insert({
-    speech_id: speechId,
-    author_id: user.id,
-    note,
-    suggestion,
-    is_anonymous: isAnonymous,
-    speaker_seen_at: null,
+  const res = await addAudienceNoteCore({
+    speechId: String(formData.get('speech_id') ?? ''),
+    note: String(formData.get('note') ?? ''),
+    suggestion: String(formData.get('suggestion') ?? ''),
+    isAnonymous: isAnonymousRaw === 'on' || isAnonymousRaw === 'true',
   })
-
-  if (error) {
-    console.error('Add audience note error:', error)
-    return { error: 'Failed to send feedback note.' }
-  }
-
-  let authorLabel = 'A club member'
-  if (!isAnonymous) {
-    const { data: authorProfile } = await supabase
-      .from('profiles')
-      .select('full_name')
-      .eq('id', user.id)
-      .maybeSingle()
-    authorLabel = authorProfile?.full_name || 'A club member'
-  }
-
-  await notifySpeakerSafely({
-    speakerId: speech.member_id,
-    speechId: speech.id,
-    speechTitle: speech.title,
-    feedbackType: 'audience_note',
-    authorLabel,
-  })
-
-  revalidateSpeechPaths(speech.member_id)
+  if (res.error) return { error: res.error }
   return { ok: true }
 }
 

@@ -98,7 +98,7 @@ export default async function MeetingSummaryPage({ params }: { params: Promise<{
       </div>
 
       {/* ===== SECTION A: PROGRAMME (printable) ===== */}
-      <div className="wsc-card" style={{ padding: '2rem', marginBottom: '2rem' }} id="programme">
+      <div className="wsc-card" style={{ padding: 'clamp(1rem, 4vw, 2rem)', marginBottom: '2rem' }} id="programme">
         {/* Print header — only visible when printing */}
         <div className="print-only" style={{ display: 'none', marginBottom: '1.5rem', textAlign: 'center' }}>
           <h2 style={{ fontSize: '1.6rem', margin: 0, fontFamily: 'var(--serif)' }}>Winchburgh Speakers Club</h2>
@@ -116,7 +116,7 @@ export default async function MeetingSummaryPage({ params }: { params: Promise<{
         {others.length > 0 && (
           <div style={{ marginBottom: '1.5rem' }}>
             {others.map((a: any) => (
-              <div key={a.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid var(--rule-soft)' }}>
+              <div key={a.id} style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.25rem 0.75rem', padding: '10px 0', borderBottom: '1px solid var(--rule-soft)' }}>
                 <span style={{ fontWeight: 600, color: 'var(--ink)' }}>{a.role_name}</span>
                 <span style={{ color: a.member_id ? 'var(--ink-2)' : 'var(--ink-4)' }}>{a.member_id ? (a.profiles?.full_name || 'Member') : 'Open'}</span>
               </div>
@@ -127,7 +127,7 @@ export default async function MeetingSummaryPage({ params }: { params: Promise<{
         {/* Speech / evaluator pairs */}
         {pairs.map(({ speech, evaluator }: any) => (
           <div key={speech.id} style={{ marginBottom: '1.2rem', paddingBottom: '1.2rem', borderBottom: '1px solid var(--rule-soft)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.25rem 0.75rem' }}>
               <span style={{ fontWeight: 700, color: 'var(--ink)' }}>{speech.role_name}</span>
               <span style={{ color: speech.member_id ? 'var(--ink-2)' : 'var(--ink-4)' }}>{speech.member_id ? (speech.profiles?.full_name || 'Member') : 'Open'}</span>
             </div>
@@ -144,7 +144,7 @@ export default async function MeetingSummaryPage({ params }: { params: Promise<{
               </div>
             )}
             {evaluator && (
-              <div style={{ paddingLeft: '1.5rem', marginTop: '0.5rem', display: 'flex', justifyContent: 'space-between', borderLeft: '2px solid var(--rule)' }}>
+              <div style={{ paddingLeft: '1rem', marginTop: '0.5rem', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.25rem 0.75rem', borderLeft: '2px solid var(--rule)' }}>
                 <span style={{ fontSize: '0.9rem', color: 'var(--ink-3)' }}>{evaluator.role_name}</span>
                 <span style={{ fontSize: '0.9rem', color: evaluator.member_id ? 'var(--ink-2)' : 'var(--ink-4)' }}>{evaluator.member_id ? (evaluator.profiles?.full_name || 'Member') : 'Open'}</span>
               </div>
@@ -153,7 +153,7 @@ export default async function MeetingSummaryPage({ params }: { params: Promise<{
         ))}
 
         {unpaired.map((a: any) => (
-          <div key={a.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid var(--rule-soft)' }}>
+          <div key={a.id} style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.25rem 0.75rem', padding: '10px 0', borderBottom: '1px solid var(--rule-soft)' }}>
             <span style={{ fontWeight: 600, color: 'var(--ink)' }}>{a.role_name}</span>
             <span style={{ color: a.member_id ? 'var(--ink-2)' : 'var(--ink-4)' }}>{a.member_id ? (a.profiles?.full_name || 'Member') : 'Open'}</span>
           </div>

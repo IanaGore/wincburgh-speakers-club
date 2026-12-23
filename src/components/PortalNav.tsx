@@ -3,7 +3,11 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
+import { BookOpen, Calendar, Mic, Shield, User } from 'lucide-react'
 import { logout } from '@/app/login/actions'
+import { usePwa } from '@/components/pwa/PwaProvider'
+import ConfirmDialog from '@/components/ui/ConfirmDialog'
+import { formatLastSynced } from '@/lib/pwa/sync-engine'
 
 const ADMIN_GROUPS = {
   people: [
@@ -32,10 +36,12 @@ const GROUP_LABELS: Record<GroupKey, string> = {
 
 export default function PortalNav({
   isAdminView = false,
+  isAdmin = false,
   avatarUrl,
   fullName,
 }: {
   isAdminView?: boolean
+  isAdmin?: boolean
   avatarUrl?: string | null
   fullName?: string | null
 }) {
@@ -43,8 +49,16 @@ export default function PortalNav({
     ? fullName.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase()
     : '?'
   const pathname = usePathname()
+  const pwa = usePwa()
   const [openGroup, setOpenGroup] = useState<GroupKey | null>(null)
   const [panelPos, setPanelPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 })
+  const [confirmLogoutOpen, setConfirmLogoutOpen] = useState(false)
+
+  const pendingCount = pwa?.pendingItems.length ?? 0
+  const hasAuthRequired = (pwa?.pendingItems ?? []).some(i => i.status === 'auth_required')
+  const connStatus = pwa?.connectionStatus ?? 'online'
+  const showDesktopStatusPill = pendingCount > 0 || connStatus !== 'online'
+  const lastSyncedLabel = formatLastSynced(pwa?.lastSyncedAt ?? null)
 
   function isGroupActive(key: GroupKey) {
     return ADMIN_GROUPS[key].some(item => pathname.startsWith(item.href))
@@ -66,7 +80,36 @@ export default function PortalNav({
     setOpenGroup(key)
   }
 
-  // Close dropdown on route change (e.g. after clicking a dropdown item)
+  async function performLogout() {
+    if (pwa) {
+      await pwa.clearOfflineDataForLogout()
+    }
+    await logout()
+  }
+
+  function handleLogoutClick(e: React.MouseEvent<HTMLButtonElement>) {
+    e.preventDefault()
+    if (pendingCount > 0) {
+      setConfirmLogoutOpen(true)
+      return
+    }
+    void performLogout()
+  }
+
+  function handleStatusClick() {
+    if (!pwa) return
+    if (pendingCount > 0 || hasAuthRequired) {
+      pwa.openPendingDrawer()
+      return
+    }
+    if (connStatus !== 'online') {
+      void pwa.refreshPack()
+      return
+    }
+    pwa.openPendingDrawer()
+  }
+
+  // Close dropdown on route change
   useEffect(() => {
     const timer = window.setTimeout(() => setOpenGroup(null), 0)
     return () => window.clearTimeout(timer)
@@ -94,6 +137,26 @@ export default function PortalNav({
     }
   }, [openGroup])
 
+  const statusPillClass = hasAuthRequired
+    ? 'pwa-status-pill pwa-status-pill--auth'
+    : pendingCount > 0
+      ? 'pwa-status-pill pwa-status-pill--pending'
+      : connStatus === 'offline'
+        ? 'pwa-status-pill pwa-status-pill--offline'
+        : connStatus === 'slow'
+          ? 'pwa-status-pill pwa-status-pill--slow'
+          : 'pwa-status-pill'
+
+  const statusPillText = hasAuthRequired
+    ? `Sign in (${pendingCount})`
+    : pendingCount > 0
+      ? `Pending (${pendingCount})`
+      : connStatus === 'offline'
+        ? 'Offline'
+        : connStatus === 'slow'
+          ? 'Slow'
+          : 'Online'
+
   return (
     <>
       <a href="#main-content" className="skip-link">Skip to main content</a>
@@ -110,9 +173,11 @@ export default function PortalNav({
       >
         <div className="portal-nav__logo" style={{ fontSize: '1.2rem' }}>
           <Link href="/">
-            <span aria-hidden="true">🎙️ </span>Winchburgh <span>Speakers Club</span>
+            <span className="portal-nav__emoji" aria-hidden="true">🎙️ </span>
+            <span className="portal-nav__title-short">Winchburgh</span>
+            <span className="portal-nav__title-rest"> Speakers Club</span>
           </Link>
-          <span style={{ color: 'var(--ink-3)', marginLeft: '0.5rem', fontWeight: '400', fontSize: '1rem' }}>
+          <span className="portal-nav__section-label" style={{ color: 'var(--ink-3)', marginLeft: '0.5rem', fontWeight: '400', fontSize: '1rem' }}>
             | {isAdminView ? 'Admin' : 'Member'}
           </span>
         </div>
@@ -204,14 +269,30 @@ export default function PortalNav({
         </div>
 
         <div className="portal-nav__pinned">
-          {isAdminView ? (
-            <Link href="/member/dashboard" style={{ color: 'var(--clay)', fontWeight: 'bold' }}>
-              Member View →
-            </Link>
-          ) : (
-            <Link href="/admin/meetings" style={{ color: 'var(--clay)', fontWeight: 'bold' }}>
-              Admin Tools →
-            </Link>
+          {pwa && (
+            <button
+              type="button"
+              className={`${statusPillClass} portal-nav__status-btn${showDesktopStatusPill ? ' is-always-visible' : ''}`}
+              onClick={handleStatusClick}
+              title={`Last synced: ${lastSyncedLabel}`}
+              aria-label={`${statusPillText}. Last synced ${lastSyncedLabel}`}
+            >
+              <span className="pwa-status-pill__dot" aria-hidden="true" />
+              <span>{statusPillText}</span>
+            </button>
+          )}
+          {isAdmin && (
+            <span className="portal-nav__desktop-only">
+              {isAdminView ? (
+                <Link href="/member/dashboard" style={{ color: 'var(--clay)', fontWeight: 'bold' }}>
+                  Member View →
+                </Link>
+              ) : (
+                <Link href="/admin/meetings" style={{ color: 'var(--clay)', fontWeight: 'bold' }}>
+                  Admin Tools →
+                </Link>
+              )}
+            </span>
           )}
           <Link
             href="/member/profile"
@@ -223,17 +304,75 @@ export default function PortalNav({
               : <span className="portal-nav__avatar-initials" aria-hidden="true">{initials}</span>
             }
           </Link>
-          <form action={logout}>
-            <button
-              type="submit"
-              className="btn-secondary"
-              style={{ padding: '0.4rem 1rem', fontSize: '0.85rem' }}
-            >
-              Log out
-            </button>
-          </form>
+          <button
+            type="button"
+            onClick={handleLogoutClick}
+            className="btn-secondary portal-nav__logout"
+          >
+            Log out
+          </button>
         </div>
       </nav>
+
+      {/* Mobile fixed bottom tab bar (<768px) */}
+      <nav className="portal-bottom-nav no-print" aria-label="Mobile navigation">
+        <Link
+          href="/member/dashboard"
+          className={`portal-bottom-nav__item${pathname.startsWith('/member/dashboard') ? ' is-active' : ''}`}
+          aria-current={pathname.startsWith('/member/dashboard') ? 'page' : undefined}
+        >
+          <Calendar size={20} aria-hidden="true" />
+          <span>Dashboard</span>
+        </Link>
+        <Link
+          href="/member/speeches"
+          className={`portal-bottom-nav__item${pathname.startsWith('/member/speeches') ? ' is-active' : ''}`}
+          aria-current={pathname.startsWith('/member/speeches') ? 'page' : undefined}
+        >
+          <Mic size={20} aria-hidden="true" />
+          <span>Speeches</span>
+        </Link>
+        <Link
+          href="/member/resources"
+          className={`portal-bottom-nav__item${pathname.startsWith('/member/resources') ? ' is-active' : ''}`}
+          aria-current={pathname.startsWith('/member/resources') ? 'page' : undefined}
+        >
+          <BookOpen size={20} aria-hidden="true" />
+          <span>Resources</span>
+        </Link>
+        <Link
+          href="/member/profile"
+          className={`portal-bottom-nav__item${pathname.startsWith('/member/profile') ? ' is-active' : ''}`}
+          aria-current={pathname.startsWith('/member/profile') ? 'page' : undefined}
+        >
+          <User size={20} aria-hidden="true" />
+          <span>Profile</span>
+        </Link>
+        {isAdmin && (
+          <Link
+            href="/admin/meetings"
+            className={`portal-bottom-nav__item${pathname.startsWith('/admin') ? ' is-active' : ''}`}
+            aria-current={pathname.startsWith('/admin') ? 'page' : undefined}
+          >
+            <Shield size={20} aria-hidden="true" />
+            <span>Admin</span>
+          </Link>
+        )}
+      </nav>
+
+      <ConfirmDialog
+        open={confirmLogoutOpen}
+        title="Unsent offline drafts"
+        message={`You have ${pendingCount} unsent draft${pendingCount === 1 ? '' : 's'} waiting to sync. Logging out will discard ${pendingCount === 1 ? 'it' : 'them'} and clear your offline data from this device.`}
+        confirmLabel="Discard & Log out"
+        cancelLabel="Stay signed in"
+        destructive={true}
+        onConfirm={() => {
+          setConfirmLogoutOpen(false)
+          void performLogout()
+        }}
+        onClose={() => setConfirmLogoutOpen(false)}
+      />
     </>
   )
 }

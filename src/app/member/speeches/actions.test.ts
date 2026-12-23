@@ -436,7 +436,16 @@ describe('speeches server actions', () => {
             }
           }
           if (table === 'speech_audience_notes') {
-            return { insert: insertSpy }
+            const chain: Record<string, unknown> = {
+              insert: insertSpy,
+              select: vi.fn(() => chain),
+              eq: vi.fn(() => chain),
+              is: vi.fn(() => chain),
+              gte: vi.fn(() => chain),
+              limit: vi.fn(() => chain),
+              maybeSingle: vi.fn().mockResolvedValue({ data: null }),
+            }
+            return chain
           }
           return {}
         }),
@@ -483,6 +492,53 @@ describe('speeches server actions', () => {
           feedbackType: 'audience_note',
         }),
       )
+    })
+
+    it('deduplicates identical audience notes within 24 hours without double-inserting or emailing', async () => {
+      const insertSpy = vi.fn().mockResolvedValue({ error: null })
+      mocks.createClient.mockResolvedValueOnce({
+        auth: { getUser: vi.fn().mockResolvedValue({ data: { user: { id: 'david' } } }) },
+        from: vi.fn((table: string) => {
+          if (table === 'speeches') {
+            return {
+              select: vi.fn(() => ({
+                eq: vi.fn(() => ({
+                  single: vi.fn().mockResolvedValue({
+                    data: { id: 'sp-2', member_id: 'margaret', title: 'Garden Tales' },
+                    error: null,
+                  }),
+                })),
+              })),
+            }
+          }
+          if (table === 'speech_audience_notes') {
+            const chain: Record<string, unknown> = {
+              insert: insertSpy,
+              select: vi.fn(() => chain),
+              eq: vi.fn(() => chain),
+              is: vi.fn(() => chain),
+              gte: vi.fn(() => chain),
+              limit: vi.fn(() => chain),
+              maybeSingle: vi.fn().mockResolvedValue({ data: { id: 'existing-note-1' } }),
+            }
+            return chain
+          }
+          return {}
+        }),
+      })
+
+      const res = await addAudienceNote(
+        makeFormData({
+          speech_id: 'sp-2',
+          note: 'So warm and engaging!',
+          suggestion: 'Pause slightly after the joke.',
+          is_anonymous: 'true',
+        }),
+      )
+
+      expect(res).toEqual({ ok: true })
+      expect(insertSpy).not.toHaveBeenCalled()
+      expect(mocks.sendSpeechFeedbackNotification).not.toHaveBeenCalled()
     })
   })
 
