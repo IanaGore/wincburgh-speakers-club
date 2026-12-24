@@ -34,7 +34,7 @@ export async function updateSession(request: NextRequest) {
     return response
   }
 
-  if (pathname === '/offline') {
+  if (pathname === '/offline' || pathname === '/api/usage/event') {
     return applySecurityHeaders(NextResponse.next({ request }))
   }
 

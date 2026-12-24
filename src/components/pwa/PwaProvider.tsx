@@ -11,6 +11,14 @@ import {
 } from 'react'
 import { getOfflineDb } from '@/lib/pwa/offline-db'
 import { detectInstallPlatform, detectIsStandalone } from '@/lib/pwa/platform'
+import { classifyOs } from '@/lib/usage/classify'
+import {
+  bufferOfflineUsageEvents,
+  flushOfflineUsageBuffer,
+  recordInstallOnce,
+  sendUsageEvents,
+} from '@/lib/usage/client'
+import PortalUsageTracker from '@/components/usage/PortalUsageTracker'
 import {
   DEFAULT_FAST_TIMEOUT_MS,
   fetchWithTimeout,
@@ -164,6 +172,14 @@ export default function PwaProvider({
         setConnectionStatus('online')
       }
       if (result.syncedCount > 0) {
+        void sendUsageEvents([
+          {
+            scope: 'portal',
+            event_type: 'offline_draft_synced',
+            delta: result.syncedCount,
+          },
+        ])
+        void flushOfflineUsageBuffer()
         void refreshPack()
       }
     } finally {
@@ -195,6 +211,19 @@ export default function PwaProvider({
           hasBeforeInstallPrompt: false,
         }),
       )
+
+      if (standalone) {
+        recordInstallOnce(
+          classifyOs({
+            userAgent: navigator.userAgent,
+            platform: navigator.platform,
+            maxTouchPoints: navigator.maxTouchPoints,
+          }),
+        )
+      }
+      if (navigator.onLine) {
+        void flushOfflineUsageBuffer()
+      }
 
       try {
         setIsBannerDismissed(window.localStorage.getItem(DISMISS_BANNER_KEY) === '1')
@@ -263,6 +292,13 @@ export default function PwaProvider({
       setDeferredPrompt(null)
       setIsStandalone(true)
       setInstallPlatform('standalone')
+      recordInstallOnce(
+        classifyOs({
+          userAgent: navigator.userAgent,
+          platform: navigator.platform,
+          maxTouchPoints: navigator.maxTouchPoints,
+        }),
+      )
     }
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
@@ -277,6 +313,7 @@ export default function PwaProvider({
   useEffect(() => {
     function handleOnline() {
       setConnectionStatus('online')
+      void flushOfflineUsageBuffer()
       void syncNow()
       void refreshPack()
     }
@@ -326,8 +363,17 @@ export default function PwaProvider({
         setDeferredPrompt(null)
         setIsStandalone(true)
         setInstallPlatform('standalone')
+        recordInstallOnce(
+          classifyOs({
+            userAgent: navigator.userAgent,
+            platform: navigator.platform,
+            maxTouchPoints: navigator.maxTouchPoints,
+          }),
+        )
+        void sendUsageEvents([{ scope: 'portal', event_type: 'install_prompt_accepted' }])
         return true
       }
+      void sendUsageEvents([{ scope: 'portal', event_type: 'install_prompt_dismissed' }])
       return false
     } catch {
       return false
@@ -336,6 +382,7 @@ export default function PwaProvider({
 
   const dismissBanner = useCallback(() => {
     setIsBannerDismissed(true)
+    void sendUsageEvents([{ scope: 'portal', event_type: 'install_banner_dismissed' }])
     try {
       window.localStorage.setItem(DISMISS_BANNER_KEY, '1')
     } catch {
@@ -366,6 +413,10 @@ export default function PwaProvider({
         updatedAt: now,
       }
       await getOfflineDb().enqueueMutation(item)
+      bufferOfflineUsageEvents([{ scope: 'portal', event_type: 'offline_draft_queued' }])
+      if (typeof navigator !== 'undefined' && navigator.onLine) {
+        void flushOfflineUsageBuffer()
+      }
       await loadPending()
     },
     [userId, loadPending],
@@ -394,6 +445,10 @@ export default function PwaProvider({
         updatedAt: now,
       }
       await getOfflineDb().enqueueMutation(item)
+      bufferOfflineUsageEvents([{ scope: 'portal', event_type: 'offline_draft_queued' }])
+      if (typeof navigator !== 'undefined' && navigator.onLine) {
+        void flushOfflineUsageBuffer()
+      }
       await loadPending()
     },
     [userId, loadPending],
@@ -481,6 +536,7 @@ export default function PwaProvider({
 
   return (
     <PwaContext.Provider value={value}>
+      <PortalUsageTracker />
       {children}
       <PendingSyncDrawer
         open={drawerOpen}

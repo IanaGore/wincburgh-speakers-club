@@ -3,6 +3,7 @@ import { Newsreader, Inter, JetBrains_Mono } from 'next/font/google'
 import './globals.css'
 import FaroInit from '@/components/observability/FaroInit'
 import FaroUserSync from '@/components/observability/FaroUserSync'
+import PublicUsageTracker from '@/components/usage/PublicUsageTracker'
 
 const newsreader = Newsreader({
   variable: '--font-newsreader',
@@ -55,6 +56,7 @@ export default function RootLayout({
     <html lang="en" className={`${newsreader.variable} ${inter.variable} ${jetbrainsMono.variable}`}>
       <body>
         {children}
+        <PublicUsageTracker />
         <FaroInit />
         <FaroUserSync />
       </body>

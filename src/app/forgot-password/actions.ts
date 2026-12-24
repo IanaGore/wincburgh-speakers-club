@@ -3,6 +3,7 @@
 import { createClient } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import { headers } from 'next/headers'
+import { recordUsageEvent } from '@/lib/usage/server'
 
 export async function forgotPassword(formData: FormData) {
   const email = formData.get('email') as string
@@ -20,6 +21,12 @@ export async function forgotPassword(formData: FormData) {
   if (error) {
     return redirect('/forgot-password?message=Could not send reset link')
   }
+
+  await recordUsageEvent({
+    scope: 'portal',
+    actor_role: 'public',
+    event_type: 'password_reset_requested',
+  })
 
   return redirect('/forgot-password?success=Check your email for the password reset link')
 }

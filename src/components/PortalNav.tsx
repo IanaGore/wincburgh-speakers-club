@@ -233,6 +233,13 @@ export default function PortalNav({
               >
                 Settings
               </Link>
+              <Link
+                href="/admin/usage"
+                style={activeStyle('/admin/usage')}
+                aria-current={pathname.startsWith('/admin/usage') ? 'page' : undefined}
+              >
+                Usage
+              </Link>
             </>
           ) : (
             <>
