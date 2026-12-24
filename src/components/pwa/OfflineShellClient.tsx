@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   BookOpen,
   Calendar,
@@ -15,6 +15,7 @@ import { getOfflineDb } from '@/lib/pwa/offline-db'
 import { listPinnedPdfUrls } from '@/lib/pwa/pinned-pdfs'
 import { flushOutbox, formatLastSynced } from '@/lib/pwa/sync-engine'
 import { formatMeetingAgendaText } from '@/lib/agenda-format'
+import { bufferOfflineUsageEvents, flushOfflineUsageBuffer } from '@/lib/usage/client'
 import type {
   AudienceNotePayload,
   EvaluationPayload,
@@ -285,6 +286,7 @@ export default function OfflineShellClient() {
   const [pinnedUrls, setPinnedUrls] = useState<Set<string>>(new Set())
   const [selectedAdminMeetingId, setSelectedAdminMeetingId] = useState<string | null>(null)
   const [copiedId, setCopiedId] = useState<string | null>(null)
+  const recordedOpenRef = useRef(false)
 
   const reloadLocalState = useCallback(async () => {
     const db = getOfflineDb()
@@ -304,6 +306,13 @@ export default function OfflineShellClient() {
 
   useEffect(() => {
     let active = true
+    if (!recordedOpenRef.current) {
+      recordedOpenRef.current = true
+      bufferOfflineUsageEvents([{ scope: 'portal', event_type: 'offline_shell_open' }])
+      if (typeof navigator !== 'undefined' && navigator.onLine) {
+        void flushOfflineUsageBuffer()
+      }
+    }
     queueMicrotask(() => {
       if (!active) return
       setTab(pickInitialTab())
@@ -311,7 +320,10 @@ export default function OfflineShellClient() {
       void reloadLocalState()
     })
 
-    const handleOnline = () => setIsOnline(true)
+    const handleOnline = () => {
+      setIsOnline(true)
+      void flushOfflineUsageBuffer()
+    }
     const handleOffline = () => setIsOnline(false)
     window.addEventListener('online', handleOnline)
     window.addEventListener('offline', handleOffline)
@@ -347,6 +359,7 @@ export default function OfflineShellClient() {
       updatedAt: now,
     }
     await getOfflineDb().enqueueMutation(item)
+    bufferOfflineUsageEvents([{ scope: 'portal', event_type: 'offline_draft_queued' }])
     await reloadLocalState()
   }
 
@@ -371,6 +384,7 @@ export default function OfflineShellClient() {
       updatedAt: now,
     }
     await getOfflineDb().enqueueMutation(item)
+    bufferOfflineUsageEvents([{ scope: 'portal', event_type: 'offline_draft_queued' }])
     await reloadLocalState()
   }
 
@@ -399,7 +413,19 @@ export default function OfflineShellClient() {
     if (!pack || isSyncing) return
     setIsSyncing(true)
     try {
-      await flushOutbox({ userId: pack.userId, db: getOfflineDb() })
+      const result = await flushOutbox({ userId: pack.userId, db: getOfflineDb() })
+      if (result.syncedCount > 0) {
+        bufferOfflineUsageEvents([
+          {
+            scope: 'portal',
+            event_type: 'offline_draft_synced',
+            delta: result.syncedCount,
+          },
+        ])
+      }
+      if (typeof navigator !== 'undefined' && navigator.onLine) {
+        void flushOfflineUsageBuffer()
+      }
       await reloadLocalState()
     } finally {
       setIsSyncing(false)

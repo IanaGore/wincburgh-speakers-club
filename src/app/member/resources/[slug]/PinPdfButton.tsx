@@ -8,6 +8,7 @@ import {
   pinPdfForOffline,
   unpinPdfForOffline,
 } from '@/lib/pwa/pinned-pdfs'
+import { sendUsageEvents } from '@/lib/usage/client'
 import '@/components/pwa/pwa.css'
 
 export default function PinPdfButton({ url, fileName }: { url: string; fileName: string }) {
@@ -44,6 +45,7 @@ export default function PinPdfButton({ url, fileName }: { url: string; fileName:
           return
         }
         setPinned(true)
+        void sendUsageEvents([{ scope: 'portal', event_type: 'resource_pdf_pin' }])
       }
     } finally {
       setBusy(false)

@@ -1,7 +1,9 @@
 'use client'
 
+import { useRef } from 'react'
 import Link from 'next/link'
 import type { VideoGuide } from '@/lib/video-guides'
+import { sendUsageEvents } from '@/lib/usage/client'
 
 export interface VideoGuidePlayerProps {
   activeGuide: VideoGuide
@@ -16,6 +18,14 @@ export default function VideoGuidePlayer({
   videoUrl,
   posterUrl,
 }: VideoGuidePlayerProps) {
+  const playedSlugsRef = useRef<Set<string>>(new Set())
+
+  function handleVideoPlay() {
+    if (playedSlugsRef.current.has(activeGuide.slug)) return
+    playedSlugsRef.current.add(activeGuide.slug)
+    void sendUsageEvents([{ scope: 'portal', event_type: 'video_guide_play' }])
+  }
+
   return (
     <div className="vg-layout">
       <section className="vg-stage" aria-label={activeGuide.title}>
@@ -28,6 +38,7 @@ export default function VideoGuidePlayer({
               playsInline
               preload="metadata"
               poster={posterUrl ?? undefined}
+              onPlay={handleVideoPlay}
             >
               <source src={videoUrl} type="video/mp4" />
               <track

@@ -8,7 +8,7 @@ export interface PlatformDetectInput {
   hasBeforeInstallPrompt: boolean
 }
 
-const IN_APP_BROWSER_PATTERN =
+export const IN_APP_BROWSER_PATTERN =
   /WhatsApp|FBAN|FBAV|FB_IAB|Instagram|Line\/|GSA\/|LinkedInApp|MicroMessenger|wv\)|Twitter|Snapchat/i
 
 export function detectIsStandalone(): boolean {
