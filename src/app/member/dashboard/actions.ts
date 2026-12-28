@@ -3,15 +3,20 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/utils/supabase/server'
 import {
+  extractEvaluatorSlotNumber,
+  extractSpeechSlotNumber,
+} from '@/lib/role-picker'
+import {
   extractMeetingDate,
   isSpeechRoleName,
   syncAssignmentToSpeech,
   unlinkSpeechFromAssignment,
 } from '@/lib/speech-sync'
 
-export async function volunteerForRole(formData: FormData) {
+export async function volunteerForRole(
+  formData: FormData,
+): Promise<{ ok?: boolean; error?: string }> {
   const assignmentId = formData.get('assignmentId') as string
-  const meetingId = formData.get('meetingId') as string | null
   const targetMemberId = formData.get('target_member_id') as string | null
   const speech_title = (formData.get('speech_title') as string | null)?.trim() || null
   const speech_level = (formData.get('speech_level') as string | null)?.trim() || null
@@ -19,7 +24,7 @@ export async function volunteerForRole(formData: FormData) {
 
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) throw new Error('Unauthorized')
+  if (!user) return { error: 'Please sign in to volunteer for a role.' }
 
   // Only admins may assign a role to another member
   let memberId = user.id
@@ -30,21 +35,44 @@ export async function volunteerForRole(formData: FormData) {
       .select('is_admin')
       .eq('id', user.id)
       .single()
-    if (!callerProfile?.is_admin) throw new Error('Only admins can assign roles to other members.')
+    if (!callerProfile?.is_admin) {
+      return { error: 'Only admins can assign roles to other members.' }
+    }
     memberId = targetMemberId
     isAdminAssigningOther = true
   }
 
-  // Prevent the same member from holding multiple roles in the same meeting
-  if (meetingId) {
-    const { data: conflict } = await supabase
+  // Load the target slot to check availability and paired self-evaluation conflict
+  const { data: slot, error: slotError } = await supabase
+    .from('meeting_assignments')
+    .select('id, meeting_id, role_name, member_id')
+    .eq('id', assignmentId)
+    .maybeSingle()
+
+  if (slotError || !slot) {
+    return { error: 'Role not found.' }
+  }
+  if (slot.member_id !== null) {
+    return { error: 'This role has already been claimed. Refresh to see the latest lineup.' }
+  }
+
+  // Members may hold multiple roles on the same night, except evaluating their own paired speech
+  const evalNum = extractEvaluatorSlotNumber(slot.role_name)
+  const speechNum = extractSpeechSlotNumber(slot.role_name)
+  if (evalNum !== null || speechNum !== null) {
+    const { data: existingRoles } = await supabase
       .from('meeting_assignments')
-      .select('id')
-      .eq('meeting_id', meetingId)
+      .select('role_name')
+      .eq('meeting_id', slot.meeting_id)
       .eq('member_id', memberId)
-      .limit(1)
-    if (conflict && conflict.length > 0) {
-      throw new Error('This member already has a role in this session.')
+
+    for (const r of existingRoles ?? []) {
+      if (evalNum !== null && extractSpeechSlotNumber(r.role_name) === evalNum) {
+        return { error: 'A speaker cannot evaluate their own speech.' }
+      }
+      if (speechNum !== null && extractEvaluatorSlotNumber(r.role_name) === speechNum) {
+        return { error: 'You are already evaluating this speech slot.' }
+      }
     }
   }
 
@@ -64,7 +92,7 @@ export async function volunteerForRole(formData: FormData) {
 
   if (error || !updated) {
     console.error(error)
-    throw new Error('Failed to volunteer')
+    return { error: 'Could not claim this role — it may have just been taken. Please try again.' }
   }
 
   // Volunteering automatically clears any prior unavailability mark for this meeting
@@ -91,6 +119,7 @@ export async function volunteerForRole(formData: FormData) {
   revalidatePath('/member/speeches')
   revalidatePath('/member/profile')
   revalidatePath(`/admin/meetings/${updated.meeting_id}`)
+  return { ok: true }
 }
 
 export async function updateSpeechDetails(formData: FormData) {

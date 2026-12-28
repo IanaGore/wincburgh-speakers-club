@@ -16,7 +16,7 @@ interface Assignment {
 
 interface VolunteerFormProps {
   assignment: Assignment
-  actionFn: (formData: FormData) => Promise<void>
+  actionFn: (formData: FormData) => Promise<{ ok?: boolean; error?: string } | void>
   members: { id: string; full_name: string }[]
   meetingId: string
   dark?: boolean
@@ -31,24 +31,28 @@ export default function VolunteerForm({
 }: VolunteerFormProps) {
   const [showSpeechForm, setShowSpeechForm] = useState(false)
   const [showAssignOther, setShowAssignOther] = useState(false)
-  const [offlineMsg, setOfflineMsg] = useState<string | null>(null)
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [, startTransition] = useTransition()
   const pwa = usePwa()
 
   const isSpeech = assignment.role_name.startsWith('Speech') || assignment.role_name.startsWith('Speaker')
 
   function handleVolunteer(formData: FormData) {
-    setOfflineMsg(null)
+    setErrorMsg(null)
     if ((typeof navigator !== 'undefined' && !navigator.onLine) || pwa?.connectionStatus === 'offline') {
-      setOfflineMsg("You're offline — volunteering requires a connection.")
+      setErrorMsg("You're offline — volunteering requires a connection.")
       return
     }
     startTransition(async () => {
       try {
-        await actionFn(formData)
+        const result = await actionFn(formData)
+        if (result && typeof result === 'object' && 'error' in result && result.error) {
+          setErrorMsg(result.error)
+          return
+        }
         getFaro()?.api.pushEvent('volunteer_claimed', { meetingId, roleId: assignment.id })
       } catch {
-        setOfflineMsg("Could not reach the server — please try again when connected.")
+        setErrorMsg("Could not reach the server — please try again when connected.")
       }
     })
   }
@@ -95,11 +99,19 @@ export default function VolunteerForm({
         </button>
         <button
           type="button"
-          onClick={() => setShowAssignOther(false)}
+          onClick={() => {
+            setErrorMsg(null)
+            setShowAssignOther(false)
+          }}
           className="dash-btn-ghost-sm"
         >
           Cancel
         </button>
+        {errorMsg && (
+          <p role="alert" className="pwa-inline-offline-note dash-volunteer-error">
+            {errorMsg}
+          </p>
+        )}
       </form>
     )
   }
@@ -107,13 +119,15 @@ export default function VolunteerForm({
   // ── Default mode (idle) ───────────────────────────────────
   if (!showSpeechForm) {
     return (
-      <div className="dash-volunteer-form">
+      <div className="dash-volunteer-form dash-volunteer-form--idle">
         {isSpeech ? (
           <button
             type="button"
-            onClick={() => setShowSpeechForm(true)}
+            onClick={() => {
+              setErrorMsg(null)
+              setShowSpeechForm(true)
+            }}
             className="wsc-btn wsc-btn-primary wsc-btn-sm"
-            style={{ width: '100%' }}
           >
             Volunteer
           </button>
@@ -121,21 +135,24 @@ export default function VolunteerForm({
           <form action={handleVolunteer}>
             <input type="hidden" name="assignmentId" value={assignment.id} />
             <input type="hidden" name="meetingId" value={meetingId} />
-            <button type="submit" className="wsc-btn wsc-btn-primary wsc-btn-sm" style={{ width: '100%' }}>
+            <button type="submit" className="wsc-btn wsc-btn-primary wsc-btn-sm">
               Volunteer
             </button>
           </form>
         )}
         <button
           type="button"
-          onClick={() => setShowAssignOther(true)}
+          onClick={() => {
+            setErrorMsg(null)
+            setShowAssignOther(true)
+          }}
           className="dash-btn-ghost-sm"
         >
           Assign to member
         </button>
-        {offlineMsg && (
-          <p role="alert" className="pwa-inline-offline-note" style={{ margin: '0.25rem 0 0' }}>
-            {offlineMsg}
+        {errorMsg && (
+          <p role="alert" className="pwa-inline-offline-note dash-volunteer-error">
+            {errorMsg}
           </p>
         )}
       </div>
@@ -175,11 +192,19 @@ export default function VolunteerForm({
       </button>
       <button
         type="button"
-        onClick={() => setShowSpeechForm(false)}
+        onClick={() => {
+          setErrorMsg(null)
+          setShowSpeechForm(false)
+        }}
         className="dash-btn-ghost-sm"
       >
         Cancel
       </button>
+      {errorMsg && (
+        <p role="alert" className="pwa-inline-offline-note dash-volunteer-error">
+          {errorMsg}
+        </p>
+      )}
     </form>
   )
 }
