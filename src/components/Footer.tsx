@@ -13,7 +13,9 @@ export default function Footer() {
         <div className="footer__col">
           <h2>Visit</h2>
           <ul>
+            <li><Link href="/get-started?intent=attend">Come to a meeting</Link></li>
             <li><Link href="/meetings">Upcoming meetings</Link></li>
+            <li><Link href="/register">Register for member portal</Link></li>
             <li><Link href="/get-started?intent=ask#find-us">Find us</Link></li>
             <li><Link href="/get-started?intent=ask#find-us">Accessibility</Link></li>
           </ul>

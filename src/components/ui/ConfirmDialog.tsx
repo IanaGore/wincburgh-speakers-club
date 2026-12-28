@@ -10,6 +10,7 @@ export interface ConfirmDialogProps {
   confirmLabel?: string
   cancelLabel?: string
   destructive?: boolean
+  children?: React.ReactNode
   onConfirm: () => void
   onClose: () => void
 }
@@ -26,6 +27,7 @@ export default function ConfirmDialog({
   confirmLabel = 'Confirm',
   cancelLabel = 'Cancel',
   destructive = false,
+  children,
   onConfirm,
   onClose,
 }: ConfirmDialogProps) {
@@ -121,6 +123,7 @@ export default function ConfirmDialog({
       <p id={descId} className="wsc-dialog__message">
         {message}
       </p>
+      {children}
       <form method="dialog" className="wsc-dialog__actions">
         <button
           type="submit"

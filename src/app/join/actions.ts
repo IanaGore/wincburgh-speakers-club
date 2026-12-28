@@ -45,6 +45,8 @@ export async function completeConversion(prevState: { error: string | null }, fo
     contact_email: signup.email,
     phone: signup.phone || null,
     club_roles: ['Member'],
+    approval_status: 'approved',
+    is_active: true,
     is_admin: false,
   })
   if (profileError) {

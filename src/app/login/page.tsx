@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { createClient } from '@/utils/supabase/server'
 import Wordmark from '@/components/Wordmark'
 import LoginForm from './LoginForm'
@@ -23,7 +24,7 @@ function formatDate(dateStr: string) {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>
+  searchParams: Promise<{ error?: string; pending?: string; message?: string }>
 }) {
   const params = await searchParams
   const supabase = await createClient()
@@ -84,11 +85,15 @@ export default async function LoginPage({
       {/* Right: form */}
       <div className="login-right">
         <p className="login-right__new-here">
-          New here?{' '}
-          <a href="/get-started?intent=ask">Get in touch</a>
+          Already joined the club?{' '}
+          <Link href="/register">Register</Link>
         </p>
         <div className="login-right__body">
-          <LoginForm error={params.error} />
+          <LoginForm
+            error={params.error}
+            pending={params.pending === '1'}
+            message={params.message}
+          />
         </div>
       </div>
     </div>

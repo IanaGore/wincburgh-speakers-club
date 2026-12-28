@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation'
 import { createClient as createServiceClient } from '@supabase/supabase-js'
 import Wordmark from '@/components/Wordmark'
 import EyebrowLabel from '@/components/ui/EyebrowLabel'
@@ -39,7 +40,7 @@ function ExpiredPage() {
 
 export default async function JoinPage({ searchParams }: { searchParams: Promise<{ token?: string }> }) {
   const { token } = await searchParams
-  if (!token) return <ExpiredPage />
+  if (!token) redirect('/get-started')
 
   const { data: signup } = await getServiceClient()
     .from('signups')

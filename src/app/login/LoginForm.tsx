@@ -7,9 +7,11 @@ import { login } from './actions'
 
 interface LoginFormProps {
   error?: string
+  pending?: boolean
+  message?: string
 }
 
-export default function LoginForm({ error }: LoginFormProps) {
+export default function LoginForm({ error, pending, message }: LoginFormProps) {
   useEffect(() => {
     if (error) {
       getFaro()?.api.pushEvent('auth_error', { reason: error })
@@ -26,6 +28,16 @@ export default function LoginForm({ error }: LoginFormProps) {
         Good to have you back. Sign in with your email and password below.
       </p>
 
+      {pending && (
+        <div role="status" className="login-form__info">
+          Your account is awaiting committee approval — we&apos;ll email you as soon as it&apos;s ready.
+        </div>
+      )}
+      {message && !pending && (
+        <div role="status" className="login-form__info">
+          {message}
+        </div>
+      )}
       {error && <div role="alert" className="login-form__error">{error}</div>}
 
       <form>
@@ -96,8 +108,14 @@ export default function LoginForm({ error }: LoginFormProps) {
       </form>
 
       <p className="login-form__help">
+        Already a club member without a login?{' '}
+        <Link href="/register" style={{ color: 'var(--clay)', fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: 3 }}>
+          Register for an account
+        </Link>
+      </p>
+      <p className="login-form__help" style={{ marginTop: 8 }}>
         Not a member yet?{' '}
-        <Link href="/get-started?intent=ask" style={{ color: 'var(--clay)', textDecoration: 'underline', textUnderlineOffset: 3 }}>
+        <Link href="/get-started?intent=attend" style={{ color: 'var(--clay)', textDecoration: 'underline', textUnderlineOffset: 3 }}>
           Come to a meeting
         </Link>
       </p>

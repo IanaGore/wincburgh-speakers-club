@@ -4,15 +4,17 @@ import { sendRsvpConfirmation } from '@/lib/email'
 
 export type SignupData = {
   firstName: string
-  lastName: string
+  lastName?: string
   email: string
-  phone: string
-  heard: string
-  experience: 'none' | 'some' | 'lots'
-  hopes: string[]
-  meetingId: string
-  notes: string
+  phone?: string
+  heard?: string
+  experience?: '' | 'none' | 'some' | 'lots'
+  hopes?: string[]
+  meetingId?: string
+  notes?: string
 }
+
+const VALID_EXPERIENCE = ['none', 'some', 'lots'] as const
 
 export async function submitSignup(data: SignupData) {
   const firstName = data.firstName?.trim()
@@ -21,17 +23,21 @@ export async function submitSignup(data: SignupData) {
   const email = data.email?.trim().toLowerCase()
   if (!email || !/\S+@\S+\.\S+/.test(email) || email.length > 254) throw new Error('Invalid email address')
 
-  const validExperience = ['none', 'some', 'lots']
-  if (!validExperience.includes(data.experience)) throw new Error('Invalid experience value')
+  const rawExperience = data.experience?.trim() ?? ''
+  if (rawExperience && !VALID_EXPERIENCE.includes(rawExperience as (typeof VALID_EXPERIENCE)[number])) {
+    throw new Error('Invalid experience value')
+  }
+  const experience = rawExperience ? (rawExperience as (typeof VALID_EXPERIENCE)[number]) : null
 
   const hopes = Array.isArray(data.hopes) ? data.hopes.slice(0, 20).map(h => String(h).slice(0, 200)) : []
+  const meetingId = data.meetingId?.trim() || null
 
   const supabase = await createClient()
 
   // Fetch meeting date + venue in parallel for confirmation email
   const [meetingResult, settingsResult] = await Promise.all([
-    data.meetingId
-      ? supabase.from('meetings').select('meeting_date').eq('id', data.meetingId).single()
+    meetingId
+      ? supabase.from('meetings').select('meeting_date').eq('id', meetingId).single()
       : Promise.resolve({ data: null }),
     supabase.from('site_settings').select('venue_name, meeting_time').eq('id', 1).single(),
   ])
@@ -50,9 +56,9 @@ export async function submitSignup(data: SignupData) {
     email,
     phone: data.phone?.trim().slice(0, 30) || null,
     heard_from: data.heard?.trim().slice(0, 200) || null,
-    experience: data.experience,
+    experience,
     hopes,
-    meeting_id: data.meetingId || null,
+    meeting_id: meetingId,
     notes: data.notes?.trim().slice(0, 2000) || null,
     status: 'pending',
     source: 'rsvp',
@@ -62,7 +68,7 @@ export async function submitSignup(data: SignupData) {
 
   // Send confirmation — non-blocking, don't fail the RSVP on email error
   try {
-    const dateDisplay = meetingDateStr || 'our next meeting'
+    const dateDisplay = meetingDateStr || 'an upcoming meeting'
     await sendRsvpConfirmation(email, firstName, dateDisplay, venueName)
   } catch (emailError) {
     console.error('RSVP confirmation email failed:', emailError)

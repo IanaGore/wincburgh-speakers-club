@@ -287,6 +287,17 @@
   margin-bottom: 16px;
 }
 
+.login-form__info {
+  padding: 12px 16px;
+  background: oklch(0.94 0.07 80);
+  border: 1px solid oklch(0.80 0.11 75);
+  border-radius: var(--r-md);
+  color: oklch(0.38 0.11 65);
+  font-size: 14px;
+  line-height: 1.5;
+  margin-bottom: 16px;
+}
+
 .login-right__body {
   width: 100%;
   max-width: 420px;

@@ -162,6 +162,63 @@
 }
 .signup-meeting__radio--active { background: var(--gold); border-color: var(--gold); }
 
+.signup-flow {
+  max-width: 680px;
+  margin: 0 auto;
+}
+
+.signup-intro {
+  color: var(--ink-2);
+  margin: -12px 0 28px;
+  line-height: 1.55;
+}
+
+.signup-fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.signup-meeting--undecided {
+  border-style: dashed;
+}
+
+/* Optional details accordion */
+.signup-optional {
+  border: 1px solid var(--rule);
+  border-radius: var(--r-lg);
+  background: var(--paper-2);
+  padding: 4px 18px;
+}
+.signup-optional summary {
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink-2);
+  padding: 12px 0;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.signup-optional summary::-webkit-details-marker { display: none; }
+.signup-optional summary::after {
+  content: '▾';
+  font-size: 12px;
+  color: var(--ink-4);
+  transition: transform 0.2s;
+}
+.signup-optional[open] summary::after {
+  transform: rotate(-180deg);
+}
+.signup-optional__body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 8px 0 18px;
+}
+
 /* Notes accordion */
 .signup-notes { margin-bottom: 16px; }
 .signup-notes summary {

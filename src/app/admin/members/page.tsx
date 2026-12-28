@@ -1,6 +1,7 @@
 import { createClient } from '@/utils/supabase/server'
-import { toggleAdmin, updateMemberRoles, toggleActive, inviteMember } from './actions'
+import { toggleAdmin, updateMemberRoles, toggleActive, inviteMember, approveMember } from './actions'
 import { InviteButton } from '../signups/RSVPActions'
+import DeclineRegistrationButton from './DeclineRegistrationButton'
 import Link from 'next/link'
 
 const AVAILABLE_ROLES = [
@@ -97,7 +98,7 @@ export default async function AdminMembersPage({
   const [{ data: profiles }, { data: pendingInvites }] = await Promise.all([
     supabase
       .from('profiles')
-      .select('id, full_name, is_admin, club_roles, contact_email, phone, is_active')
+      .select('id, full_name, is_admin, club_roles, contact_email, phone, is_active, approval_status, registration_note, registered_at')
       .order('full_name'),
     supabase
       .from('signups')
@@ -107,12 +108,117 @@ export default async function AdminMembersPage({
       .order('created_at', { ascending: false }),
   ])
 
-  const guests = profiles?.filter(p => (p.club_roles || []).length === 0 || ((p.club_roles || []).length === 1 && p.club_roles.includes('Guest'))) || []
-  const members = profiles?.filter(p => (p.club_roles || []).some((r: string) => r !== 'Guest')) || []
+  const pendingApprovals = (profiles ?? [])
+    .filter(p => p.approval_status === 'pending')
+    .sort((a, b) => {
+      const aTime = a.registered_at ? new Date(a.registered_at as string).getTime() : 0
+      const bTime = b.registered_at ? new Date(b.registered_at as string).getTime() : 0
+      return bTime - aTime
+    })
+
+  const pendingEmails = pendingApprovals
+    .map(p => (p.contact_email as string | null)?.trim().toLowerCase())
+    .filter((e): e is string => Boolean(e))
+
+  const signupMatchByEmail = new Map<string, string>()
+  if (pendingEmails.length > 0) {
+    const { data: matchingSignups } = await supabase
+      .from('signups')
+      .select('email, source, status')
+      .in('email', pendingEmails)
+      .neq('status', 'converted')
+
+    for (const s of matchingSignups ?? []) {
+      const key = String(s.email).trim().toLowerCase()
+      if (s.source === 'admin_invite') {
+        signupMatchByEmail.set(key, 'Had pending invite')
+      } else if (!signupMatchByEmail.has(key)) {
+        signupMatchByEmail.set(key, 'Previously RSVPed')
+      }
+    }
+  }
+
+  const approvedProfiles = (profiles ?? []).filter(p => p.approval_status !== 'pending')
+  const guests = approvedProfiles.filter(p => (p.club_roles || []).length === 0 || ((p.club_roles || []).length === 1 && p.club_roles.includes('Guest')))
+  const members = approvedProfiles.filter(p => (p.club_roles || []).some((r: string) => r !== 'Guest'))
 
   return (
     <div>
       <h1 style={{ fontFamily: 'var(--serif)', fontWeight: 500, fontSize: 32, margin: '8px 0 24px', color: 'var(--ink)' }}>Members &amp; Guests</h1>
+
+      <section style={{ marginBottom: '2.5rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', gap: '1rem', flexWrap: 'wrap' }}>
+          <h2 style={{ fontFamily: 'var(--serif)', fontWeight: 500, fontSize: 22, margin: 0, color: 'var(--ink)' }}>Pending Approvals</h2>
+          <span className={`wsc-tag${pendingApprovals.length > 0 ? ' wsc-tag-clay' : ''}`}>
+            {pendingApprovals.length} awaiting review
+          </span>
+        </div>
+        <div className="wsc-card" style={{ overflow: 'hidden', borderColor: pendingApprovals.length > 0 ? 'var(--clay)' : 'var(--rule)' }}>
+          {pendingApprovals.length > 0 ? pendingApprovals.map(applicant => {
+            const emailKey = (applicant.contact_email as string | null)?.trim().toLowerCase() ?? ''
+            const matchTag = signupMatchByEmail.get(emailKey)
+            const displayName = applicant.full_name || 'Unnamed applicant'
+            return (
+              <div
+                key={applicant.id}
+                style={{
+                  padding: '1.25rem 1.5rem',
+                  borderBottom: '1px solid var(--rule-soft)',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'flex-start',
+                  gap: '1rem',
+                  flexWrap: 'wrap',
+                }}
+              >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', flex: '1 1 260px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                    <strong style={{ fontSize: '1.05rem', color: 'var(--ink)' }}>{displayName}</strong>
+                    <span className="wsc-tag wsc-tag-gold">Pending</span>
+                    {matchTag && <span className="wsc-tag wsc-tag-sage">{matchTag}</span>}
+                  </div>
+                  <div style={{ fontSize: '0.9rem', color: 'var(--ink-2)', display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+                    {applicant.contact_email && <span>{applicant.contact_email}</span>}
+                    {applicant.phone && <span style={{ color: 'var(--ink-3)' }}>{applicant.phone}</span>}
+                  </div>
+                  {applicant.registration_note && (
+                    <p style={{ fontSize: '0.9rem', color: 'var(--ink-2)', background: 'var(--paper-2)', padding: '0.6rem 0.8rem', borderRadius: 8, border: '1px solid var(--rule-soft)', margin: '0.25rem 0 0' }}>
+                      &ldquo;{applicant.registration_note}&rdquo;
+                    </p>
+                  )}
+                  {applicant.registered_at && (
+                    <span style={{ fontSize: 12, fontFamily: 'var(--mono)', color: 'var(--ink-4)' }}>
+                      Registered {new Date(applicant.registered_at as string).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                  )}
+                </div>
+
+                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'flex-start' }}>
+                  <form action={approveMember}>
+                    <input type="hidden" name="member_id" value={applicant.id} />
+                    <input type="hidden" name="role" value="Member" />
+                    <button type="submit" className="wsc-btn wsc-btn-sm wsc-btn-primary">
+                      Approve as Member
+                    </button>
+                  </form>
+                  <form action={approveMember}>
+                    <input type="hidden" name="member_id" value={applicant.id} />
+                    <input type="hidden" name="role" value="Guest" />
+                    <button type="submit" className="wsc-btn wsc-btn-sm wsc-btn-ghost">
+                      Approve as Guest
+                    </button>
+                  </form>
+                  <DeclineRegistrationButton memberId={applicant.id} memberName={displayName} />
+                </div>
+              </div>
+            )
+          }) : (
+            <p style={{ padding: '1.5rem 2rem', textAlign: 'center', color: 'var(--ink-3)', margin: 0 }}>
+              No registrations awaiting approval right now.
+            </p>
+          )}
+        </div>
+      </section>
 
       {invited && (
         <div style={{ padding: '12px 16px', background: 'oklch(0.93 0.06 160)', border: '1px solid oklch(0.70 0.12 160)', borderRadius: 8, color: 'oklch(0.30 0.10 160)', fontSize: 14, marginBottom: 16 }}>

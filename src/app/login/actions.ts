@@ -21,14 +21,22 @@ export async function login(formData: FormData) {
       actor_role: 'public',
       event_type: 'login_failed',
     })
+    if (error?.code === 'email_not_confirmed' || /email not confirmed/i.test(error?.message ?? '')) {
+      redirect('/login?pending=1')
+    }
     redirect('/login?error=Invalid login credentials')
   }
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('is_admin')
+    .select('is_admin, approval_status')
     .eq('id', data.user.id)
     .single()
+
+  if (profile?.approval_status === 'pending') {
+    await supabase.auth.signOut()
+    redirect('/login?pending=1')
+  }
 
   await recordUsageEvent({
     scope: 'portal',

@@ -42,9 +42,17 @@ export default function Navbar({ portalHref, meetingShort, freeVisitsLabel }: { 
           {[['/', 'Home'], ['/about', 'About'], ['/meetings', 'Meetings'], ['/news', 'News'], ['/get-started', 'Get started']].map(([href, label]) => (
             <li key={href}><Link href={href} onClick={() => setOpen(false)}>{label}</Link></li>
           ))}
+          {!portalHref && (
+            <li className="navbar__links-register"><Link href="/register" onClick={() => setOpen(false)}>Register</Link></li>
+          )}
           <li className="navbar__links-login"><Link href={loginHref} onClick={() => setOpen(false)}>{loginLabel}</Link></li>
         </ul>
-        <Link href={loginHref} className="navbar__login wsc-btn wsc-btn-sm">{loginLabel}</Link>
+        <div className="navbar__actions">
+          {!portalHref && (
+            <Link href="/register" className="navbar__register">Register</Link>
+          )}
+          <Link href={loginHref} className="navbar__login wsc-btn wsc-btn-sm">{loginLabel}</Link>
+        </div>
       </nav>
     </header>
   )

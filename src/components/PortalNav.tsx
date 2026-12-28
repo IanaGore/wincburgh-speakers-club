@@ -39,11 +39,13 @@ export default function PortalNav({
   isAdmin = false,
   avatarUrl,
   fullName,
+  pendingApprovalsCount = 0,
 }: {
   isAdminView?: boolean
   isAdmin?: boolean
   avatarUrl?: string | null
   fullName?: string | null
+  pendingApprovalsCount?: number
 }) {
   const initials = fullName
     ? fullName.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase()
@@ -203,6 +205,11 @@ export default function PortalNav({
                     onClick={e => toggleGroup(key, e)}
                   >
                     {GROUP_LABELS[key]}
+                    {key === 'people' && pendingApprovalsCount > 0 && (
+                      <span className="portal-nav__badge" aria-label={`${pendingApprovalsCount} pending approvals`}>
+                        {pendingApprovalsCount}
+                      </span>
+                    )}
                     <span className={`portal-nav__chevron${openGroup === key ? ' is-open' : ''}`} aria-hidden="true">▾</span>
                   </button>
                   {openGroup === key && (
@@ -218,7 +225,12 @@ export default function PortalNav({
                           className={`portal-nav__dropdown-item${pathname.startsWith(item.href) ? ' is-active' : ''}`}
                           aria-current={pathname.startsWith(item.href) ? 'page' : undefined}
                         >
-                          {item.label}
+                          <span>{item.label}</span>
+                          {item.href === '/admin/members' && pendingApprovalsCount > 0 && (
+                            <span className="portal-nav__badge" aria-label={`${pendingApprovalsCount} pending approvals`}>
+                              {pendingApprovalsCount}
+                            </span>
+                          )}
                         </Link>
                       ))}
                     </div>

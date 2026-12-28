@@ -10,11 +10,17 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   if (!user) redirect('/login')
 
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('full_name, avatar_url, is_admin')
-    .eq('id', user.id)
-    .single()
+  const [{ data: profile }, { count: pendingApprovalsCount }] = await Promise.all([
+    supabase
+      .from('profiles')
+      .select('full_name, avatar_url, is_admin')
+      .eq('id', user.id)
+      .single(),
+    supabase
+      .from('profiles')
+      .select('*', { count: 'exact', head: true })
+      .eq('approval_status', 'pending'),
+  ])
 
   if (!profile?.full_name) {
     redirect('/onboarding')
@@ -38,6 +44,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           isAdmin={true}
           fullName={profile.full_name}
           avatarUrl={profile.avatar_url}
+          pendingApprovalsCount={pendingApprovalsCount ?? 0}
         />
         <main id="main-content" className="admin-main">
           {children}
