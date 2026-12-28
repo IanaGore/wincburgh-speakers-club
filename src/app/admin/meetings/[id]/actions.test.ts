@@ -30,6 +30,7 @@ import {
   addCustomRole,
   confirmRandomAssignments,
   quickAssignMember,
+  reorderRoles,
   updateAssignment,
   updateMeetingDetails,
 } from './actions'
@@ -440,7 +441,7 @@ describe('meeting management actions', () => {
       })
     })
 
-    it('inserts role with optional member_id', async () => {
+    it('inserts role with optional member_id and appends sort_order after current max', async () => {
       const insertSpy = vi.fn(() => ({
         select: vi.fn(() => ({
           single: vi.fn().mockResolvedValue({ data: { id: 'a-new' }, error: null }),
@@ -449,13 +450,24 @@ describe('meeting management actions', () => {
 
       mocks.createClient.mockResolvedValueOnce({
         from: vi.fn(() => ({
-          select: vi.fn(() => ({
-            eq: vi.fn(() => ({
+          select: vi.fn((cols: string) => {
+            if (cols === 'sort_order') {
+              return {
+                eq: vi.fn(() => ({
+                  order: vi.fn(() => ({
+                    limit: vi.fn().mockResolvedValue({ data: [{ sort_order: 7 }], error: null }),
+                  })),
+                })),
+              }
+            }
+            return {
               eq: vi.fn(() => ({
-                limit: vi.fn().mockResolvedValue({ data: [], error: null }),
+                eq: vi.fn(() => ({
+                  limit: vi.fn().mockResolvedValue({ data: [], error: null }),
+                })),
               })),
-            })),
-          })),
+            }
+          }),
           insert: insertSpy,
         })),
       })
@@ -474,7 +486,84 @@ describe('meeting management actions', () => {
         role_name: 'Guest Speaker',
         member_id: 'u3',
         assignment_source: 'admin',
+        sort_order: 8,
       })
+    })
+  })
+
+  describe('reorderRoles', () => {
+    it('propagates checkAdmin rejection for non-admins', async () => {
+      mocks.checkAdmin.mockRejectedValueOnce(new Error('Unauthorized'))
+      await expect(reorderRoles('m1', ['a1', 'a2'])).rejects.toThrow('Unauthorized')
+    })
+
+    it('rejects duplicate role identifiers', async () => {
+      mocks.createClient.mockResolvedValueOnce({ from: vi.fn() })
+      const res = await reorderRoles('m1', ['a1', 'a1'])
+      expect(res).toEqual({ error: 'Duplicate role identifiers provided.' })
+    })
+
+    it('rejects cross-meeting or mismatched role IDs', async () => {
+      mocks.createClient.mockResolvedValueOnce({
+        from: vi.fn(() => ({
+          select: vi.fn(() => ({
+            eq: vi.fn().mockResolvedValue({
+              data: [{ id: 'a1' }, { id: 'a2' }],
+              error: null,
+            }),
+          })),
+        })),
+      })
+
+      const resCross = await reorderRoles('m1', ['a1', 'other-meeting-id'])
+      expect(resCross.error).toContain('out of date or contains invalid roles')
+
+      mocks.createClient.mockResolvedValueOnce({
+        from: vi.fn(() => ({
+          select: vi.fn(() => ({
+            eq: vi.fn().mockResolvedValue({
+              data: [{ id: 'a1' }, { id: 'a2' }],
+              error: null,
+            }),
+          })),
+        })),
+      })
+
+      const resMissing = await reorderRoles('m1', ['a1'])
+      expect(resMissing.error).toContain('out of date or contains invalid roles')
+    })
+
+    it('updates sort_order sequentially scoped to meeting_id and revalidates paths', async () => {
+      const updates: Array<{ sort_order: number; id: string; meetingId: string }> = []
+      mocks.createClient.mockResolvedValueOnce({
+        from: vi.fn(() => ({
+          select: vi.fn(() => ({
+            eq: vi.fn().mockResolvedValue({
+              data: [{ id: 'a1' }, { id: 'a2' }, { id: 'a3' }],
+              error: null,
+            }),
+          })),
+          update: vi.fn((payload: { sort_order: number }) => ({
+            eq: vi.fn((_col: string, id: string) => ({
+              eq: vi.fn((_col2: string, meetingId: string) => {
+                updates.push({ sort_order: payload.sort_order, id, meetingId })
+                return Promise.resolve({ error: null })
+              }),
+            })),
+          })),
+        })),
+      })
+
+      const res = await reorderRoles('m1', ['a3', 'a1', 'a2'])
+      expect(res).toEqual({ ok: true })
+      expect(updates).toEqual([
+        { sort_order: 0, id: 'a3', meetingId: 'm1' },
+        { sort_order: 1, id: 'a1', meetingId: 'm1' },
+        { sort_order: 2, id: 'a2', meetingId: 'm1' },
+      ])
+      expect(mocks.revalidatePath).toHaveBeenCalledWith('/admin/meetings/m1')
+      expect(mocks.revalidatePath).toHaveBeenCalledWith('/admin/meetings/m1/summary')
+      expect(mocks.revalidatePath).toHaveBeenCalledWith('/member/dashboard')
     })
   })
 
