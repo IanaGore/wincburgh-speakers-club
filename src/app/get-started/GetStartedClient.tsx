@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import SignupFlow from '@/app/signup/SignupFlow'
 import ContactForm from '@/app/contact/ContactForm'
 import EyebrowLabel from '@/components/ui/EyebrowLabel'
@@ -11,13 +12,14 @@ type Facility = { id: string; icon: string; label: string }
 
 interface Props {
   initialIntent: 'attend' | 'ask' | null
+  initialMeetingId?: string | null
   meetings: Meeting[]
   venue: VenueSettings | null
   facilities: Facility[]
   freeVisitsLabel: string
 }
 
-export default function GetStartedClient({ initialIntent, meetings, venue, facilities, freeVisitsLabel }: Props) {
+export default function GetStartedClient({ initialIntent, initialMeetingId, meetings, venue, facilities, freeVisitsLabel }: Props) {
   const [intent, setIntent] = useState<'attend' | 'ask' | null>(initialIntent)
 
   if (!intent) {
@@ -32,6 +34,11 @@ export default function GetStartedClient({ initialIntent, meetings, venue, facil
             <strong>Come to a meeting</strong>
             <span>Reserve your spot for an upcoming session — {freeVisitsLabel.toLowerCase()}.</span>
           </button>
+          <Link href="/register" className="gs-chooser__card">
+            <span className="gs-chooser__icon" aria-hidden="true">👤</span>
+            <strong>I&apos;ve joined the club</strong>
+            <span>Create your member portal account to sign up for roles and track speeches.</span>
+          </Link>
           <button type="button" className="gs-chooser__card" onClick={() => setIntent('ask')}>
             <span className="gs-chooser__icon" aria-hidden="true">✉️</span>
             <strong>Ask a question</strong>
@@ -46,7 +53,7 @@ export default function GetStartedClient({ initialIntent, meetings, venue, facil
     return (
       <div className="gs-attend">
         <button type="button" className="gs-back" onClick={() => setIntent(null)}>← Back</button>
-        <SignupFlow meetings={meetings} venue={venue ?? null} />
+        <SignupFlow meetings={meetings} venue={venue ?? null} initialMeetingId={initialMeetingId ?? null} />
       </div>
     )
   }

@@ -2,9 +2,14 @@
 
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/utils/supabase/server'
+import { createServiceClient } from '@/utils/supabase/service'
 import { checkAdmin } from '@/utils/supabase/auth-helpers'
 import { randomUUID } from 'crypto'
-import { sendInviteEmail } from '@/lib/email'
+import {
+  sendInviteEmail,
+  sendRegistrationApprovedEmail,
+  sendRegistrationDeclinedEmail,
+} from '@/lib/email'
 import { redirect } from 'next/navigation'
 import { parseBulkInviteFile, queueBulkInviteProcessor } from './bulk-invites'
 import { headers } from 'next/headers'
@@ -205,4 +210,135 @@ export async function sendBulkInvites(formData: FormData) {
   queueBulkInviteProcessor(batchId, requestHeaders.get('cookie'))
   revalidatePath('/admin/members')
   revalidatePath('/admin/members/bulk-invites')
+}
+
+export async function approveMember(formData: FormData) {
+  await checkAdmin()
+
+  const memberId = (formData.get('member_id') as string | null)?.trim()
+  const role = (formData.get('role') as string | null)?.trim()
+
+  if (!memberId || (role !== 'Member' && role !== 'Guest')) {
+    throw new Error('Invalid approval request')
+  }
+
+  const serviceClient = createServiceClient()
+  const { data: profile, error: fetchError } = await serviceClient
+    .from('profiles')
+    .select('id, full_name, contact_email, approval_status')
+    .eq('id', memberId)
+    .single()
+
+  if (fetchError || !profile) {
+    throw new Error('Pending registration not found')
+  }
+
+  if (profile.approval_status !== 'pending') {
+    throw new Error('This account has already been approved')
+  }
+
+  const { error: authError } = await serviceClient.auth.admin.updateUserById(memberId, {
+    email_confirm: true,
+  })
+  if (authError) {
+    console.error('[approveMember] auth update failed:', authError.message)
+    throw new Error('Could not confirm user account')
+  }
+
+  const { error: updateError } = await serviceClient
+    .from('profiles')
+    .update({
+      approval_status: 'approved',
+      is_active: true,
+      club_roles: [role],
+    })
+    .eq('id', memberId)
+    .eq('approval_status', 'pending')
+
+  if (updateError) {
+    console.error('[approveMember] profile update failed:', updateError.message)
+    throw new Error('Could not approve member profile')
+  }
+
+  const email = (profile.contact_email as string | null)?.trim().toLowerCase()
+  if (email) {
+    const { error: signupUpdateError } = await serviceClient
+      .from('signups')
+      .update({ status: 'converted' })
+      .eq('email', email)
+      .neq('status', 'converted')
+
+    if (signupUpdateError) {
+      console.error('[approveMember] failed to mark signup converted:', signupUpdateError.message)
+    }
+
+    const firstName = (profile.full_name as string | null)?.trim().split(/\s+/)[0] || 'there'
+    try {
+      await sendRegistrationApprovedEmail(email, firstName)
+    } catch (emailError) {
+      console.error('[approveMember] approval email failed:', emailError)
+    }
+  }
+
+  revalidatePath('/admin/members')
+  revalidatePath('/admin/enquiries')
+  revalidatePath('/')
+  revalidatePath('/admin', 'layout')
+}
+
+export async function declineMember(memberId: string, sendPoliteEmail: boolean) {
+  await checkAdmin()
+
+  const trimmedId = memberId?.trim()
+  if (!trimmedId) {
+    throw new Error('Invalid member ID')
+  }
+
+  const serviceClient = createServiceClient()
+  const { data: profile, error: fetchError } = await serviceClient
+    .from('profiles')
+    .select('id, full_name, contact_email, approval_status')
+    .eq('id', trimmedId)
+    .single()
+
+  if (fetchError || !profile) {
+    throw new Error('Pending registration not found')
+  }
+
+  // Safety guard: never allow declining/deleting an already-approved account
+  if (profile.approval_status !== 'pending') {
+    throw new Error('Only pending registrations can be declined')
+  }
+
+  const { error: authDeleteError } = await serviceClient.auth.admin.deleteUser(trimmedId)
+  if (authDeleteError) {
+    console.error('[declineMember] auth delete failed:', authDeleteError.message)
+    throw new Error('Could not remove pending auth account')
+  }
+
+  // Ensure profile row is removed even if no ON DELETE CASCADE exists
+  const { error: profileDeleteError } = await serviceClient
+    .from('profiles')
+    .delete()
+    .eq('id', trimmedId)
+    .eq('approval_status', 'pending')
+
+  if (profileDeleteError) {
+    console.error('[declineMember] profile delete failed:', profileDeleteError.message)
+  }
+
+  if (sendPoliteEmail) {
+    const email = (profile.contact_email as string | null)?.trim().toLowerCase()
+    if (email) {
+      const firstName = (profile.full_name as string | null)?.trim().split(/\s+/)[0] || 'there'
+      try {
+        await sendRegistrationDeclinedEmail(email, firstName)
+      } catch (emailError) {
+        console.error('[declineMember] decline email failed:', emailError)
+      }
+    }
+  }
+
+  revalidatePath('/admin/members')
+  revalidatePath('/admin', 'layout')
 }

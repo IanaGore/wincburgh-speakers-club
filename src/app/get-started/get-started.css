@@ -8,7 +8,7 @@
 
 /* Intent chooser */
 .gs-chooser {
-  max-width: 600px;
+  max-width: 920px;
   margin: 4rem auto;
   text-align: center;
 }
@@ -28,12 +28,12 @@
 
 .gs-chooser__cards {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 1.5rem;
   text-align: left;
 }
 
-@media (max-width: 560px) {
+@media (max-width: 760px) {
   .gs-chooser__cards {
     grid-template-columns: 1fr;
   }

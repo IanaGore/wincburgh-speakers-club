@@ -1,0 +1,112 @@
+.register-right__body {
+  max-width: 480px;
+  padding-top: 28px;
+}
+
+.register-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.register-form__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.register-optional {
+  color: var(--ink-4);
+  font-weight: 400;
+}
+
+.register-note {
+  min-height: 84px;
+}
+
+.register-form .login-form__submit {
+  margin-top: 4px;
+  margin-bottom: 16px;
+}
+
+.register-form .login-form__submit:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.register-error-links {
+  margin-top: 8px;
+}
+
+.register-error-links a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.register-inline-link {
+  color: var(--clay);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.register-help-secondary {
+  margin-top: 8px;
+}
+
+/* Confirmation card */
+.register-success {
+  text-align: center;
+  padding: 16px 0;
+}
+
+.register-success__mark {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: var(--gradient);
+  color: white;
+  font-size: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 18px;
+  box-shadow: 0 4px 20px oklch(0.78 0.135 75 / 0.3);
+}
+
+.register-success h1 {
+  font-size: clamp(26px, 2.5vw, 34px);
+  margin: 10px 0 14px;
+  line-height: 1.15;
+}
+
+.register-success h1 em {
+  font-style: italic;
+  color: var(--clay-deep);
+}
+
+.register-success__body {
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1.6;
+  margin-bottom: 28px;
+}
+
+.register-success__actions {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 639px) {
+  .register-form__row {
+    grid-template-columns: 1fr;
+  }
+
+  .register-right__body {
+    padding-top: 36px;
+  }
+}

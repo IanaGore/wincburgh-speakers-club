@@ -8,9 +8,9 @@ import './get-started.css'
 export default async function GetStartedPage({
   searchParams,
 }: {
-  searchParams: Promise<{ intent?: string }>
+  searchParams: Promise<{ intent?: string; meeting?: string }>
 }) {
-  const { intent } = await searchParams
+  const { intent, meeting } = await searchParams
   const validIntent = intent === 'attend' || intent === 'ask' ? intent : null
 
   const supabase = await createClient()
@@ -39,6 +39,7 @@ export default async function GetStartedPage({
       <main id="main-content" className="get-started-page">
         <GetStartedClient
           initialIntent={validIntent}
+          initialMeetingId={meeting ?? null}
           meetings={meetings ?? []}
           venue={settings ?? null}
           facilities={facilities ?? []}

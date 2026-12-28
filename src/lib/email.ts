@@ -13,6 +13,22 @@ function esc(s: string): string {
     .replace(/'/g, '&#x27;')
 }
 
+function getSiteUrl(): string {
+  return (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://winchburghspeakersclub.uk').replace(/\/$/, '')
+}
+
+function shouldSkipEmail(to: string): boolean {
+  const apiKey = process.env.RESEND_API_KEY
+  if (!apiKey || apiKey === 're_placeholder_for_build') return true
+  const lowerTo = to.trim().toLowerCase()
+  return (
+    !lowerTo ||
+    lowerTo.endsWith('.test') ||
+    lowerTo.endsWith('.invalid') ||
+    lowerTo.endsWith('@example.com')
+  )
+}
+
 export async function sendInviteEmail(
   to: string,
   firstName: string,
@@ -91,18 +107,127 @@ export async function sendRsvpConfirmation(
   meetingDate: string,
   venue: string
 ): Promise<void> {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? ''
+  if (shouldSkipEmail(to)) return
+  const siteUrl = getSiteUrl()
   await resend.emails.send({
     from: FROM,
     to,
     subject: `Your RSVP is confirmed — ${CLUB_NAME}`,
     html: `
-      <p>Hi ${firstName},</p>
-      <p>You're confirmed for our meeting on <strong>${meetingDate}</strong> at <strong>${venue}</strong>.</p>
+      <p>Hi ${esc(firstName)},</p>
+      <p>You're confirmed for our meeting on <strong>${esc(meetingDate)}</strong> at <strong>${esc(venue)}</strong>.</p>
       <p>Your first three visits are free — just turn up and introduce yourself.</p>
-      <p>After your first visit, we'll send you an invite link to set up your member account on the website.</p>
+      <p>When you're ready to join the club, you can create your member portal account from our website.</p>
       <p>We look forward to meeting you!</p>
-      <p><a href="${siteUrl}">${CLUB_NAME}</a></p>
+      <p><a href="${esc(siteUrl)}">${esc(CLUB_NAME)}</a></p>
+    `,
+  })
+}
+
+export async function sendRegistrationReceiptEmail(
+  to: string,
+  firstName: string
+): Promise<void> {
+  if (shouldSkipEmail(to)) return
+  const siteUrl = getSiteUrl()
+  await resend.emails.send({
+    from: FROM,
+    to,
+    subject: `Registration received — ${CLUB_NAME}`,
+    html: `
+      <p>Hi ${esc(firstName)},</p>
+      <p>Thanks for registering for the ${esc(CLUB_NAME)} member portal.</p>
+      <p>Your account is currently awaiting committee approval. As soon as a committee member confirms your membership, we'll email you so you can sign in straight away.</p>
+      <p>If you haven't been along to a meeting yet, you're very welcome to visit — see upcoming dates on <a href="${esc(siteUrl)}/meetings">${esc(siteUrl)}/meetings</a>.</p>
+      <hr style="border:none;border-top:1px solid #e2e8f0;margin:24px 0"/>
+      <p style="color:#64748b;font-size:13px">${esc(CLUB_NAME)}</p>
+    `,
+  })
+}
+
+export async function sendAdminRegistrationAlertEmail(
+  recipients: string[],
+  applicant: {
+    fullName: string
+    email: string
+    phone?: string | null
+    note?: string | null
+  }
+): Promise<void> {
+  const uniqueRecipients = [...new Set(recipients.map(r => r.trim().toLowerCase()))].filter(
+    r => r && !shouldSkipEmail(r),
+  )
+  if (uniqueRecipients.length === 0) return
+
+  const siteUrl = getSiteUrl()
+  const membersUrl = `${siteUrl}/admin/members`
+  const html = `
+    <p><strong>${esc(applicant.fullName)}</strong> has registered for a member portal account and is awaiting approval.</p>
+    <p><strong>Email:</strong> ${esc(applicant.email)}</p>
+    ${applicant.phone ? `<p><strong>Phone:</strong> ${esc(applicant.phone)}</p>` : ''}
+    ${applicant.note ? `<p><strong>Note:</strong> ${esc(applicant.note).replace(/\n/g, '<br/>')}</p>` : ''}
+    <p><a href="${esc(membersUrl)}" style="background:#2d5d7b;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;display:inline-block;margin:16px 0">Review pending approvals</a></p>
+    <hr style="border:none;border-top:1px solid #e2e8f0;margin:24px 0"/>
+    <p style="color:#64748b;font-size:13px">${esc(CLUB_NAME)} · Admin notification</p>
+  `
+
+  const results = await Promise.allSettled(
+    uniqueRecipients.map(to =>
+      resend.emails.send({
+        from: FROM,
+        to,
+        subject: `New member registration awaiting approval: ${applicant.fullName}`,
+        html,
+      }),
+    ),
+  )
+  for (const r of results) {
+    if (r.status === 'rejected') {
+      console.error('Admin registration alert email failed:', r.reason)
+    }
+  }
+}
+
+export async function sendRegistrationApprovedEmail(
+  to: string,
+  firstName: string
+): Promise<void> {
+  if (shouldSkipEmail(to)) return
+  const siteUrl = getSiteUrl()
+  const loginUrl = `${siteUrl}/login`
+  await resend.emails.send({
+    from: FROM,
+    to,
+    subject: `Your ${CLUB_NAME} account is approved!`,
+    html: `
+      <p>Hi ${esc(firstName)},</p>
+      <p>Great news — your ${esc(CLUB_NAME)} member portal account has been approved by the committee.</p>
+      <p>You can now sign in with the email address and password you chose when registering to volunteer for meeting roles, track your speeches, and access club resources.</p>
+      <p><a href="${esc(loginUrl)}" style="background:#2d5d7b;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;display:inline-block;margin:16px 0">Sign in to the portal</a></p>
+      <hr style="border:none;border-top:1px solid #e2e8f0;margin:24px 0"/>
+      <p style="color:#64748b;font-size:13px">${esc(CLUB_NAME)}</p>
+    `,
+  })
+}
+
+export async function sendRegistrationDeclinedEmail(
+  to: string,
+  firstName: string
+): Promise<void> {
+  if (shouldSkipEmail(to)) return
+  const siteUrl = getSiteUrl()
+  const getStartedUrl = `${siteUrl}/get-started`
+  await resend.emails.send({
+    from: FROM,
+    to,
+    subject: `Update on your ${CLUB_NAME} registration`,
+    html: `
+      <p>Hi ${esc(firstName)},</p>
+      <p>Thank you for your interest in ${esc(CLUB_NAME)}. Member portal accounts are reserved for current club members, so we haven't been able to approve this registration just yet.</p>
+      <p>If you'd like to visit a meeting or think this was a mistake, please let us know via our website and we'll be glad to help.</p>
+      <p><a href="${esc(getStartedUrl)}" style="background:#2d5d7b;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;display:inline-block;margin:16px 0">Get in touch or visit a meeting</a></p>
+      <hr style="border:none;border-top:1px solid #e2e8f0;margin:24px 0"/>
+      <p style="color:#64748b;font-size:13px">${esc(CLUB_NAME)}</p>
     `,
   })
 }
