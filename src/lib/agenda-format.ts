@@ -1,8 +1,10 @@
-import { groupAssignments } from '@/lib/assignments'
+import { sortAssignments } from '@/lib/assignments'
+import { isSpeechRoleName } from '@/lib/speech-sync'
 
 export type AgendaAssignment = {
   id?: string
   role_name: string
+  sort_order?: number | null
   member_id?: string | null
   profiles?: { full_name?: string | null } | { full_name?: string | null }[] | null
   speech_title?: string | null
@@ -40,32 +42,20 @@ export function formatMeetingAgendaText(meeting: AgendaMeetingInput): string {
   if (meeting.agenda_notes) text += `📝 *Notes:* ${meeting.agenda_notes}\n`
   text += `\n`
 
-  const { pairs, unpaired, others } = groupAssignments(meeting.meeting_assignments ?? [])
+  const sorted = sortAssignments(meeting.meeting_assignments ?? [])
 
-  for (const a of others) {
+  for (const a of sorted) {
     text += `*${a.role_name}:* ${getAssigneeName(a)}\n`
-  }
-
-  if (others.length > 0 && pairs.length > 0) text += `\n`
-
-  for (const { speech, evaluator } of pairs) {
-    text += `*${speech.role_name}:* ${getAssigneeName(speech)}\n`
-    if (speech.member_id && speech.speech_title) {
-      const level = speech.speech_level ? `[${speech.speech_level}] ` : ''
-      const length = speech.speech_length ? ` (${speech.speech_length})` : ''
-      text += `  _${level}"${speech.speech_title}"${length}_\n`
+    if (isSpeechRoleName(a.role_name) && a.member_id) {
+      if (a.speech_title) {
+        const level = a.speech_level ? `[${a.speech_level}] ` : ''
+        const length = a.speech_length ? ` (${a.speech_length})` : ''
+        text += `  _${level}"${a.speech_title}"${length}_\n`
+      }
+      if (a.chair_intro) {
+        text += `  _Aim: ${a.chair_intro}_\n`
+      }
     }
-    if (speech.member_id && speech.chair_intro) {
-      text += `  _Aim: ${speech.chair_intro}_\n`
-    }
-    if (evaluator) {
-      text += `  *${evaluator.role_name}:* ${getAssigneeName(evaluator)}\n`
-    }
-    text += `\n`
-  }
-
-  for (const a of unpaired) {
-    text += `*${a.role_name}:* ${getAssigneeName(a)}\n`
   }
 
   return text.trim()

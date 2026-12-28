@@ -9,7 +9,7 @@ import DashboardGreeting from './DashboardGreeting'
 import InstallPromptBanner from '@/components/pwa/InstallPromptBanner'
 import UnavailabilityButton from './UnavailabilityButton'
 import GuideWelcomeCard from './GuideWelcomeCard'
-import { groupAssignments } from '@/lib/assignments'
+import { sortAssignments } from '@/lib/assignments'
 import { computePathwaySummary, computeTrackProgress } from '@/lib/pathways'
 import {
   DEFAULT_ROLE_PICKER_CONFIG,
@@ -132,7 +132,7 @@ export default async function MemberDashboard() {
       .select(`
         id, meeting_date, theme,
         meeting_assignments (
-          id, role_name, member_id, speech_title, speech_level, speech_length,
+          id, role_name, member_id, sort_order, speech_title, speech_level, speech_length,
           profiles ( full_name )
         )
       `)
@@ -344,8 +344,7 @@ export default async function MemberDashboard() {
 
   const nextAssignments = nextMeeting?.meeting_assignments ?? []
   const hasRoleInNext = nextAssignments.some((a: any) => a.member_id === user.id)
-  const { pairs, unpaired, others } = groupAssignments(nextAssignments)
-  const allNextRoles = [...others, ...pairs.flatMap(p => [p.speech, p.evaluator].filter(Boolean)), ...unpaired]
+  const allNextRoles = sortAssignments(nextAssignments)
   const filledNext = nextAssignments.filter((a: any) => a.member_id).length
   const totalNext  = nextAssignments.length
 
@@ -437,8 +436,7 @@ export default async function MemberDashboard() {
                 const hasRoleInMeeting = (meeting.meeting_assignments ?? []).some(
                   (a: any) => a.member_id === user.id,
                 )
-                const { pairs: mPairs, unpaired: mUnpaired, others: mOthers } = groupAssignments(meeting.meeting_assignments ?? [])
-                const allRoles = [...mOthers, ...mPairs.flatMap((p: any) => [p.speech, p.evaluator].filter(Boolean)), ...mUnpaired]
+                const allRoles = sortAssignments(meeting.meeting_assignments ?? [])
                 return (
                   <div key={meeting.id} className="dash-meeting-item">
                     <div className="dash-meeting-item-header">

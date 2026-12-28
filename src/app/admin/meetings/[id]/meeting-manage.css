@@ -122,9 +122,82 @@
 }
 
 /* Role rows */
+.meeting-roles-sortable {
+  display: flex;
+  flex-direction: column;
+}
+
+.meeting-role-sortable-item {
+  border-radius: var(--r-sm);
+  transition: opacity 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.meeting-role-sortable-item--dragging {
+  opacity: 0.45;
+  background: var(--paper-2);
+}
+
+.meeting-role-sortable-item--over {
+  box-shadow: inset 0 2px 0 0 var(--clay);
+}
+
 .meeting-role-row {
   border-bottom: 1px solid var(--rule-soft);
   padding: 10px 0;
+}
+
+.meeting-role-row__reorder {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.meeting-role-row__drag-handle {
+  color: var(--ink-4);
+  font-size: 18px;
+  line-height: 1;
+  cursor: grab;
+  padding: 4px 2px;
+  user-select: none;
+}
+
+.meeting-role-row__drag-handle:active {
+  cursor: grabbing;
+}
+
+.meeting-role-row__move-btns {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.meeting-role-row__move-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 20px;
+  padding: 0;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  color: var(--ink-2);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.meeting-role-row__move-btn:hover:not(:disabled) {
+  background: var(--paper-2);
+  border-color: var(--clay);
+  color: var(--clay-deep);
+}
+
+.meeting-role-row__move-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
 }
 
 .meeting-role-row__main {

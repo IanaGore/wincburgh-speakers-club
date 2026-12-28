@@ -791,8 +791,9 @@ export default function OfflineShellClient() {
                                 theme: selectedAdminMeeting.theme,
                                 agenda_notes: selectedAdminMeeting.agenda_notes,
                                 meeting_assignments: selectedAdminMeeting.assignments.map(
-                                  (a) => ({
+                                  (a, idx) => ({
                                     ...a,
+                                    sort_order: idx,
                                     profiles: a.assignee_name
                                       ? { full_name: a.assignee_name }
                                       : null,

@@ -41,9 +41,10 @@ export async function createMeeting(formData: FormData) {
     'General Evaluator'
   ]
 
-  const assignmentsToInsert = standardRoles.map(role => ({
+  const assignmentsToInsert = standardRoles.map((role, index) => ({
     meeting_id: meeting.id,
     role_name: role,
+    sort_order: index,
   }))
 
   const { error: rolesError } = await supabase

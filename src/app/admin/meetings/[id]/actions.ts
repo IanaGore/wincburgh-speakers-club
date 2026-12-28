@@ -332,6 +332,21 @@ export async function addCustomRole(formData: FormData): Promise<ActionResult> {
     return { error: `A role named "${roleName}" already exists in this meeting.` }
   }
 
+  const { data: maxRows, error: maxError } = await supabase
+    .from('meeting_assignments')
+    .select('sort_order')
+    .eq('meeting_id', meetingId)
+    .order('sort_order', { ascending: false })
+    .limit(1)
+
+  if (maxError) {
+    console.error('Add role sort_order lookup error:', maxError)
+    return { error: 'Could not determine role position. Please try again.' }
+  }
+  const currentMax =
+    typeof maxRows?.[0]?.sort_order === 'number' ? maxRows[0].sort_order : -1
+  const nextSortOrder = currentMax + 1
+
   const { data: inserted, error } = await supabase
     .from('meeting_assignments')
     .insert({
@@ -339,6 +354,7 @@ export async function addCustomRole(formData: FormData): Promise<ActionResult> {
       role_name: roleName,
       member_id: memberId,
       assignment_source: memberId ? 'admin' : 'volunteer',
+      sort_order: nextSortOrder,
     })
     .select('id')
     .single()
@@ -383,6 +399,73 @@ export async function deleteRoleFromForm(formData: FormData) {
   const assignmentId = String(formData.get('assignmentId') ?? '')
   const meetingId = String(formData.get('meetingId') ?? '')
   await deleteRole(assignmentId, meetingId)
+}
+
+export async function reorderRoles(
+  meetingId: string,
+  orderedAssignmentIds: string[],
+): Promise<ActionResult> {
+  await checkAdmin()
+  const supabase = await createClient()
+
+  const cleanMeetingId = String(meetingId ?? '').trim()
+  if (!cleanMeetingId) {
+    return { error: 'Missing meeting identifier.' }
+  }
+
+  if (!Array.isArray(orderedAssignmentIds) || orderedAssignmentIds.length === 0) {
+    return { error: 'No roles provided to reorder.' }
+  }
+
+  const cleanIds = orderedAssignmentIds.map((id) => String(id ?? '').trim())
+  if (cleanIds.some((id) => !id)) {
+    return { error: 'Invalid role identifier.' }
+  }
+
+  const uniqueIds = new Set(cleanIds)
+  if (uniqueIds.size !== cleanIds.length) {
+    return { error: 'Duplicate role identifiers provided.' }
+  }
+
+  const { data: existingRows, error: fetchError } = await supabase
+    .from('meeting_assignments')
+    .select('id')
+    .eq('meeting_id', cleanMeetingId)
+
+  if (fetchError || !existingRows) {
+    console.error('Reorder roles fetch error:', fetchError)
+    return { error: 'Could not verify existing meeting roles.' }
+  }
+
+  const existingIds = new Set(existingRows.map((r) => r.id as string))
+  if (
+    existingIds.size !== cleanIds.length ||
+    cleanIds.some((id) => !existingIds.has(id))
+  ) {
+    return {
+      error:
+        'Role list is out of date or contains invalid roles. Please refresh and try again.',
+    }
+  }
+
+  const results = await Promise.all(
+    cleanIds.map((assignmentId, index) =>
+      supabase
+        .from('meeting_assignments')
+        .update({ sort_order: index })
+        .eq('id', assignmentId)
+        .eq('meeting_id', cleanMeetingId),
+    ),
+  )
+
+  const failed = results.find((r) => r.error)
+  if (failed?.error) {
+    console.error('Reorder roles update error:', failed.error)
+    return { error: 'Failed to save role order.' }
+  }
+
+  revalidateMeetingPaths(cleanMeetingId)
+  return { ok: true }
 }
 
 export async function confirmRandomAssignments(formData: FormData): Promise<ActionResult> {

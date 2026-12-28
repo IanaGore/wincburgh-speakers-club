@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/utils/supabase/server'
 import { formatMeetingAgendaText } from '@/lib/agenda-format'
+import { sortAssignments } from '@/lib/assignments'
 import { extractMeetingDate } from '@/lib/speech-sync'
 import type {
   OfflineAdminMeeting,
@@ -73,7 +74,7 @@ export async function GET() {
       .select(`
         id, meeting_date, theme, agenda_notes,
         meeting_assignments (
-          id, role_name, member_id, speech_title, speech_level, speech_length,
+          id, role_name, member_id, sort_order, speech_title, speech_level, speech_length,
           profiles ( full_name )
         )
       `)
@@ -251,7 +252,7 @@ export async function GET() {
     theme: m.theme ?? null,
     agenda_notes: m.agenda_notes ?? null,
     assignments: Array.isArray(m.meeting_assignments)
-      ? m.meeting_assignments.map((a) => ({
+      ? sortAssignments(m.meeting_assignments).map((a) => ({
           id: a.id,
           role_name: a.role_name,
           member_id: a.member_id ?? null,
@@ -341,7 +342,7 @@ export async function GET() {
   if (isAdmin) {
     const { data: allAdminMeetings } = await supabase
       .from('meetings')
-      .select('id, meeting_date, theme, agenda_notes, summary_notes, meeting_assignments(id, role_name, member_id, speech_title, speech_level, speech_length, profiles(full_name))')
+      .select('id, meeting_date, theme, agenda_notes, summary_notes, meeting_assignments(id, role_name, member_id, sort_order, speech_title, speech_level, speech_length, profiles(full_name))')
       .gte('meeting_date', todayIso)
       .order('meeting_date', { ascending: true })
       .limit(10)
@@ -385,7 +386,9 @@ export async function GET() {
     const totalMembers = membersCountRes.count ?? 0
 
     adminMeetings = (allAdminMeetings ?? []).map((m) => {
-      const rawAssignments = Array.isArray(m.meeting_assignments) ? m.meeting_assignments : []
+      const rawAssignments = Array.isArray(m.meeting_assignments)
+        ? sortAssignments(m.meeting_assignments)
+        : []
       const assignmentsWithIntro = rawAssignments.map((a) => ({
         ...a,
         chair_intro: introByAssignment.get(a.id) ?? null,

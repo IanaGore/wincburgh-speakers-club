@@ -10,6 +10,7 @@ export type MeetingAssignmentItem = {
   id: string
   role_name: string
   member_id: string | null
+  sort_order?: number | null
   speech_title?: string | null
   speech_level?: string | null
   speech_length?: string | null
@@ -26,6 +27,12 @@ type AssignmentRowProps = {
   meetingId: string
   members: MemberOption[]
   otherAssignmentsByMember: Record<string, string[]>
+  index?: number
+  total?: number
+  isReordering?: boolean
+  onMoveUp?: () => void
+  onMoveDown?: () => void
+  onEditingChange?: (editing: boolean) => void
 }
 
 function isSpeechRoleName(roleName: string): boolean {
@@ -54,6 +61,12 @@ export default function AssignmentRow({
   meetingId,
   members,
   otherAssignmentsByMember,
+  index,
+  total,
+  isReordering = false,
+  onMoveUp,
+  onMoveDown,
+  onEditingChange,
 }: AssignmentRowProps) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
@@ -112,6 +125,12 @@ export default function AssignmentRow({
     setEditError(null)
     setQuickError(null)
     setIsEditing(true)
+    onEditingChange?.(true)
+  }
+
+  function closeEdit() {
+    setIsEditing(false)
+    onEditingChange?.(false)
   }
 
   function handleEditMemberChange(nextMemberId: string) {
@@ -145,7 +164,7 @@ export default function AssignmentRow({
           setEditError(result.error)
           return
         }
-        setIsEditing(false)
+        closeEdit()
         router.refresh()
       } catch {
         setEditError('Could not save role changes. Please try again.')
@@ -274,7 +293,7 @@ export default function AssignmentRow({
           <button
             type="button"
             disabled={isPending}
-            onClick={() => setIsEditing(false)}
+            onClick={closeEdit}
             className="wsc-btn wsc-btn-sm wsc-btn-ghost"
           >
             Cancel
@@ -284,9 +303,46 @@ export default function AssignmentRow({
     )
   }
 
+  const showReorderControls =
+    typeof onMoveUp === 'function' &&
+    typeof onMoveDown === 'function' &&
+    typeof index === 'number' &&
+    typeof total === 'number'
+
   return (
     <div className="meeting-role-row">
       <div className="meeting-role-row__main">
+        {showReorderControls && (
+          <div className="meeting-role-row__reorder">
+            <span
+              className="meeting-role-row__drag-handle"
+              aria-hidden="true"
+              title="Drag to reorder"
+            >
+              ⠿
+            </span>
+            <div className="meeting-role-row__move-btns">
+              <button
+                type="button"
+                className="meeting-role-row__move-btn"
+                aria-label={`Move ${assignment.role_name} up`}
+                disabled={index === 0 || isReordering || isPending}
+                onClick={onMoveUp}
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                className="meeting-role-row__move-btn"
+                aria-label={`Move ${assignment.role_name} down`}
+                disabled={index === total - 1 || isReordering || isPending}
+                onClick={onMoveDown}
+              >
+                ↓
+              </button>
+            </div>
+          </div>
+        )}
         <div className="meeting-role-row__info">
           <span className="meeting-role-row__name">{assignment.role_name}</span>
           {assignment.member_id &&

@@ -1,14 +1,15 @@
 import { createClient } from '@/utils/supabase/server'
 import Link from 'next/link'
 import CopyAgendaButton from './CopyAgendaButton'
-import AssignmentRow, {
+import {
   type MeetingAssignmentItem,
   type MemberOption,
 } from './AssignmentRow'
+import SortableRolesList from './SortableRolesList'
 import MeetingDetailsCard from './MeetingDetailsCard'
 import AddRoleForm from './AddRoleForm'
 import RolePickerModal from './RolePickerModal'
-import { groupAssignments } from '@/lib/assignments'
+import { sortAssignments } from '@/lib/assignments'
 import {
   DEFAULT_ROLE_PICKER_CONFIG,
   type AssignmentSource,
@@ -136,12 +137,16 @@ export default async function ManageMeetingPage({
       DEFAULT_ROLE_PICKER_CONFIG.newcomerMinSpeeches,
   }
 
+  const rawAssignments = (meeting.meeting_assignments ?? []) as AssignmentRecord[]
+  const sortedAssignments = sortAssignments(rawAssignments)
+  const allAssignedByMember = getOtherAssignmentsByMember(sortedAssignments)
+
   const introByAssignment = new Map<string, string | null>(
     (linkedSpeeches ?? []).map(s => [s.meeting_assignment_id as string, s.chair_intro]),
   )
   const meetingForCopy = {
     ...meeting,
-    meeting_assignments: (meeting.meeting_assignments ?? []).map((a: AssignmentRecord) => ({
+    meeting_assignments: sortedAssignments.map((a) => ({
       ...a,
       chair_intro: introByAssignment.get(a.id) ?? null,
     })),
@@ -159,16 +164,6 @@ export default async function ManageMeetingPage({
       .order('full_name')
     members = (fallback ?? []) as MemberOption[]
   }
-
-  const rawAssignments = (meeting.meeting_assignments ?? []) as AssignmentRecord[]
-  const sortedAssignments = rawAssignments.toSorted(
-    (a, b) =>
-      (a.created_at ?? '').localeCompare(b.created_at ?? '') ||
-      a.id.localeCompare(b.id),
-  )
-
-  const { pairs, unpaired, others } = groupAssignments(sortedAssignments)
-  const allAssignedByMember = getOtherAssignmentsByMember(sortedAssignments)
 
   const hasAgendaNotes = 'agenda_notes' in meeting
   const hasMeetingType = 'meeting_type' in meeting
@@ -230,58 +225,11 @@ export default async function ManageMeetingPage({
             </div>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            {others.map((a) => (
-              <AssignmentRow
-                key={a.id}
-                assignment={a}
-                meetingId={id}
-                members={members}
-                otherAssignmentsByMember={getOtherAssignmentsByMember(sortedAssignments, a.id)}
-              />
-            ))}
-
-            {pairs.map(({ speech, evaluator }) => (
-              <div key={speech.id} className="meeting-role-pair">
-                <AssignmentRow
-                  assignment={speech}
-                  meetingId={id}
-                  members={members}
-                  otherAssignmentsByMember={getOtherAssignmentsByMember(
-                    sortedAssignments,
-                    speech.id,
-                  )}
-                />
-                {evaluator && (
-                  <div className="meeting-role-pair__evaluator">
-                    <AssignmentRow
-                      assignment={evaluator}
-                      meetingId={id}
-                      members={members}
-                      otherAssignmentsByMember={getOtherAssignmentsByMember(
-                        sortedAssignments,
-                        evaluator.id,
-                      )}
-                    />
-                  </div>
-                )}
-              </div>
-            ))}
-
-            {unpaired.map((a) => (
-              <AssignmentRow
-                key={a.id}
-                assignment={a}
-                meetingId={id}
-                members={members}
-                otherAssignmentsByMember={getOtherAssignmentsByMember(sortedAssignments, a.id)}
-              />
-            ))}
-
-            {sortedAssignments.length === 0 && (
-              <p style={{ color: 'var(--ink-3)' }}>No roles assigned. Add some on the right.</p>
-            )}
-          </div>
+          <SortableRolesList
+            meetingId={id}
+            assignments={sortedAssignments}
+            members={members}
+          />
         </div>
 
         {/* Sidebar: Meeting Details + Add Custom Role */}

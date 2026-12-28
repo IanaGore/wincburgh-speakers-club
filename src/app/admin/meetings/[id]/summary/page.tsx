@@ -3,23 +3,8 @@ import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { toggleAttendance, saveSummary } from './actions'
 import PrintButton from './PrintButton'
-
-function getRoleNumber(name: string): number | null {
-  const m = name.match(/(\d+)$/)
-  return m ? parseInt(m[1]) : null
-}
-
-function groupAssignments(assignments: any[]) {
-  const speeches   = assignments.filter(a => a.role_name.startsWith('Speech'))
-  const evaluators = assignments.filter(a => a.role_name.startsWith('Evaluator'))
-  const others     = assignments.filter(a => !a.role_name.startsWith('Speech') && !a.role_name.startsWith('Evaluator'))
-  const pairs = speeches.map(s => ({
-    speech: s,
-    evaluator: evaluators.find(e => getRoleNumber(e.role_name) === getRoleNumber(s.role_name)) ?? null
-  }))
-  const unpaired = evaluators.filter(e => !speeches.some(s => getRoleNumber(s.role_name) === getRoleNumber(e.role_name)))
-  return { pairs, unpaired, others }
-}
+import { sortAssignments } from '@/lib/assignments'
+import { isSpeechRoleName } from '@/lib/speech-sync'
 
 export default async function MeetingSummaryPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -82,7 +67,7 @@ export default async function MeetingSummaryPage({ params }: { params: Promise<{
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
   })
 
-  const { pairs, unpaired, others } = groupAssignments(meeting.meeting_assignments ?? [])
+  const sortedAssignments = sortAssignments(meeting.meeting_assignments ?? [])
 
   return (
     <div>
@@ -112,52 +97,31 @@ export default async function MeetingSummaryPage({ params }: { params: Promise<{
           </div>
         </div>
 
-        {/* Standalone roles */}
-        {others.length > 0 && (
-          <div style={{ marginBottom: '1.5rem' }}>
-            {others.map((a: any) => (
-              <div key={a.id} style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.25rem 0.75rem', padding: '10px 0', borderBottom: '1px solid var(--rule-soft)' }}>
-                <span style={{ fontWeight: 600, color: 'var(--ink)' }}>{a.role_name}</span>
+        {/* Roles in running order */}
+        {sortedAssignments.map((a: any) => {
+          const isSpeech = isSpeechRoleName(a.role_name)
+          const chairIntro = isSpeech ? speechMetaByAssignment.get(a.id)?.chair_intro : null
+          return (
+            <div key={a.id} style={{ padding: '10px 0', borderBottom: '1px solid var(--rule-soft)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.25rem 0.75rem' }}>
+                <span style={{ fontWeight: isSpeech ? 700 : 600, color: 'var(--ink)' }}>{a.role_name}</span>
                 <span style={{ color: a.member_id ? 'var(--ink-2)' : 'var(--ink-4)' }}>{a.member_id ? (a.profiles?.full_name || 'Member') : 'Open'}</span>
               </div>
-            ))}
-          </div>
-        )}
-
-        {/* Speech / evaluator pairs */}
-        {pairs.map(({ speech, evaluator }: any) => (
-          <div key={speech.id} style={{ marginBottom: '1.2rem', paddingBottom: '1.2rem', borderBottom: '1px solid var(--rule-soft)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.25rem 0.75rem' }}>
-              <span style={{ fontWeight: 700, color: 'var(--ink)' }}>{speech.role_name}</span>
-              <span style={{ color: speech.member_id ? 'var(--ink-2)' : 'var(--ink-4)' }}>{speech.member_id ? (speech.profiles?.full_name || 'Member') : 'Open'}</span>
+              {isSpeech && a.member_id && a.speech_title && (
+                <div style={{ paddingLeft: '1rem', marginTop: '0.3rem', fontSize: '0.88rem', color: 'var(--ink-3)' }}>
+                  {a.speech_level && <span style={{ color: 'var(--clay)', marginRight: '0.4rem' }}>[{a.speech_level}]</span>}
+                  <em>&quot;{a.speech_title}&quot;</em>
+                  {a.speech_length && <span style={{ marginLeft: '0.4rem', color: 'var(--ink-4)' }}>({a.speech_length})</span>}
+                </div>
+              )}
+              {isSpeech && a.member_id && chairIntro && (
+                <div style={{ paddingLeft: '1rem', marginTop: '0.25rem', fontSize: '0.85rem', color: 'var(--ink-3)' }}>
+                  <strong>Aim:</strong> {chairIntro}
+                </div>
+              )}
             </div>
-            {speech.member_id && speech.speech_title && (
-              <div style={{ paddingLeft: '1rem', marginTop: '0.3rem', fontSize: '0.88rem', color: 'var(--ink-3)' }}>
-                {speech.speech_level && <span style={{ color: 'var(--clay)', marginRight: '0.4rem' }}>[{speech.speech_level}]</span>}
-                <em>&quot;{speech.speech_title}&quot;</em>
-                {speech.speech_length && <span style={{ marginLeft: '0.4rem', color: 'var(--ink-4)' }}>({speech.speech_length})</span>}
-              </div>
-            )}
-            {speech.member_id && speechMetaByAssignment.get(speech.id)?.chair_intro && (
-              <div style={{ paddingLeft: '1rem', marginTop: '0.25rem', fontSize: '0.85rem', color: 'var(--ink-3)' }}>
-                <strong>Aim:</strong> {speechMetaByAssignment.get(speech.id)?.chair_intro}
-              </div>
-            )}
-            {evaluator && (
-              <div style={{ paddingLeft: '1rem', marginTop: '0.5rem', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.25rem 0.75rem', borderLeft: '2px solid var(--rule)' }}>
-                <span style={{ fontSize: '0.9rem', color: 'var(--ink-3)' }}>{evaluator.role_name}</span>
-                <span style={{ fontSize: '0.9rem', color: evaluator.member_id ? 'var(--ink-2)' : 'var(--ink-4)' }}>{evaluator.member_id ? (evaluator.profiles?.full_name || 'Member') : 'Open'}</span>
-              </div>
-            )}
-          </div>
-        ))}
-
-        {unpaired.map((a: any) => (
-          <div key={a.id} style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.25rem 0.75rem', padding: '10px 0', borderBottom: '1px solid var(--rule-soft)' }}>
-            <span style={{ fontWeight: 600, color: 'var(--ink)' }}>{a.role_name}</span>
-            <span style={{ color: a.member_id ? 'var(--ink-2)' : 'var(--ink-4)' }}>{a.member_id ? (a.profiles?.full_name || 'Member') : 'Open'}</span>
-          </div>
-        ))}
+          )
+        })}
       </div>
 
       {/* ===== SECTION B: ATTENDANCE ===== */}
