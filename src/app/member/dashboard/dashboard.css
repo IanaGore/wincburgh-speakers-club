@@ -132,6 +132,16 @@
   gap: 6px;
 }
 
+.dash-volunteer-form--idle {
+  align-items: flex-end;
+}
+
+.dash-volunteer-error {
+  margin: 0.25rem 0 0;
+  max-width: 260px;
+  text-align: right;
+}
+
 .dash-select {
   padding: 6px 10px;
   border-radius: var(--r-md);
