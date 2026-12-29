@@ -1,9 +1,20 @@
 {
-  "engine": "kokoro",
+  "engine": "auto",
   "voice": "bf_emma",
   "lang": "en-gb",
   "speed": 0.94,
-  "leadInPause": 0.45,
+  "geminiModel": "gemini-3.8-flash-tts",
+  "geminiFallbackModels": [
+    "gemini-2.5-flash-preview-tts",
+    "gemini-2.5-pro-preview-tts"
+  ],
+  "geminiVoice": "en-gb-techagent-2",
+  "geminiFallbackVoices": [
+    "en-gb-training-7",
+    "en-gb-training-8"
+  ],
+  "geminiStylePrompt": "warm, calm, welcoming, unhurried conversational pace",
+  "leadInPause": 0.4,
   "tailPause": 0.55,
   "pronunciations": {
     "Winchburgh": "Winchborough",
@@ -26,10 +37,10 @@
           "callout": "Sign in with your email and password",
           "viewport": "desktop",
           "beats": [
-            { "text": "Welcome to the Winchburgh Speakers Club member portal.", "pauseAfter": 0.7 },
-            { "text": "To get started, head to the login page.", "pauseAfter": 0.55 },
-            { "text": "Pop in the email address and password you registered with, then click Sign in.", "pauseAfter": 0.65 },
-            { "text": "And don't worry if you've forgotten your password — just click Forgotten your password below, and we'll email you a fresh reset link.", "pauseAfter": 0.5 }
+            { "text": "Welcome to the Winchburgh Speakers Club member portal.", "pauseAfter": 0.55 },
+            { "text": "To get started, head to the login page.", "pauseAfter": 0.45 },
+            { "text": "Pop in the email address and password you registered with, then click Sign in.", "pauseAfter": 0.55 },
+            { "text": "And don't worry if you've forgotten your password — just click Forgotten your password below, and we'll email you a fresh reset link.", "pauseAfter": 0.45 }
           ]
         },
         {
@@ -38,20 +49,20 @@
           "callout": "Click Profile in the top menu",
           "viewport": "desktop",
           "beats": [
-            { "text": "Once you're in, click Profile in the top menu bar.", "pauseAfter": 0.65 },
-            { "text": "Your profile keeps your name, photo, and basic club details together in one tidy place.", "pauseAfter": 0.55 },
-            { "text": "That way, fellow members can easily recognise you on meeting programmes.", "pauseAfter": 0.5 }
+            { "text": "Once you're in, click Profile in the top menu bar.", "pauseAfter": 0.55 },
+            { "text": "Your profile keeps your name, photo, and basic club details together in one tidy place.", "pauseAfter": 0.45 },
+            { "text": "That way, fellow members can easily recognise you on meeting programmes.", "pauseAfter": 0.45 }
           ]
         },
         {
           "id": "s3-update-profile",
           "label": "Updating your details & photo",
-          "callout": "Save changes whenever you update details",
+          "callout": "Press Save whenever you update details",
           "viewport": "desktop",
           "beats": [
-            { "text": "You can update your details whenever you like.", "pauseAfter": 0.55 },
-            { "text": "Adding a profile photo is completely optional — though it's lovely for newer members to put a face to a name.", "pauseAfter": 0.65 },
-            { "text": "Just press Save when you're done, and everything updates straight away.", "pauseAfter": 0.5 }
+            { "text": "You can update your details whenever you like.", "pauseAfter": 0.45 },
+            { "text": "Adding a profile photo is completely optional — though it's lovely for newer members to put a face to a name.", "pauseAfter": 0.55 },
+            { "text": "Just press Save when you're done, and everything updates straight away.", "pauseAfter": 0.45 }
           ]
         }
       ]
@@ -68,9 +79,9 @@
           "callout": "See upcoming sessions at a glance",
           "viewport": "desktop",
           "beats": [
-            { "text": "Your Dashboard is your home page inside the portal.", "pauseAfter": 0.65 },
-            { "text": "Right at the top, you'll see the next club meeting.", "pauseAfter": 0.5 },
-            { "text": "You can quickly spot which roles are already filled, and which open slots are waiting for a volunteer.", "pauseAfter": 0.5 }
+            { "text": "Your Dashboard is your home page inside the portal.", "pauseAfter": 0.55 },
+            { "text": "Right at the top, you'll see the next club meeting.", "pauseAfter": 0.45 },
+            { "text": "You can quickly spot which roles are already filled, and which open slots are waiting for a volunteer.", "pauseAfter": 0.45 }
           ]
         },
         {
@@ -78,22 +89,32 @@
           "label": "Role draw immunity",
           "callout": "Volunteer early to earn immunity",
           "viewport": "desktop",
+          "conceptPlate": {
+            "art": "concept-02-immunity.jpg",
+            "eyebrow": "How Immunity Works",
+            "title": "Step forward early, stay protected",
+            "bullets": [
+              "Volunteer for any role or speech",
+              "Protected from the random draw",
+              "Covers your next two sessions"
+            ]
+          },
           "beats": [
-            { "text": "Take a look at the coloured status banner near the top of your screen.", "pauseAfter": 0.65 },
-            { "text": "Whenever you volunteer early for a role or a speech, you earn immunity from the random role draw for upcoming sessions.", "pauseAfter": 0.65 },
-            { "text": "It's simply our way of saying thank you for stepping forward.", "pauseAfter": 0.5 }
+            { "text": "Whenever you volunteer early for a role or a speech, you earn immunity from the random role draw for upcoming sessions.", "pauseAfter": 0.55 },
+            { "text": "Take a look at the coloured status banner near the top of your screen — it shows your protection clearly.", "pauseAfter": 0.55 },
+            { "text": "It's simply our way of saying thank you for stepping forward.", "pauseAfter": 0.45 }
           ]
         },
         {
           "id": "s3-volunteer",
-          "label": "Volunteering for a role",
-          "callout": "Tap Volunteer on any open slot",
+          "label": "Volunteering for roles",
+          "callout": "Volunteer for one or more open slots",
           "viewport": "desktop",
           "beats": [
-            { "text": "Ready to take on an open role?", "pauseAfter": 0.5 },
-            { "text": "Just click the Volunteer button right beside it.", "pauseAfter": 0.6 },
-            { "text": "Your name pops onto the programme straight away, and your immunity status updates automatically.", "pauseAfter": 0.6 },
-            { "text": "If you're volunteering for a speech slot, you can add your title and speech level too.", "pauseAfter": 0.5 }
+            { "text": "Ready to take on an open role?", "pauseAfter": 0.45 },
+            { "text": "Just click the Volunteer button right beside it — and you can even volunteer for more than one role on the same night if you'd like.", "pauseAfter": 0.55 },
+            { "text": "Your name pops onto the programme straight away, and your immunity status updates automatically.", "pauseAfter": 0.5 },
+            { "text": "If you're volunteering for a speech slot, you can add your title and speech level too.", "pauseAfter": 0.45 }
           ]
         },
         {
@@ -102,9 +123,9 @@
           "callout": "Drop a role or mark Can't attend",
           "viewport": "desktop",
           "beats": [
-            { "text": "Of course, plans sometimes change.", "pauseAfter": 0.55 },
-            { "text": "Just click Drop out to free up your role cleanly for another member.", "pauseAfter": 0.65 },
-            { "text": "And if you know you can't make a future meeting, tap Can't attend — so the committee knows to leave you out of the draw.", "pauseAfter": 0.5 }
+            { "text": "Of course, plans sometimes change.", "pauseAfter": 0.45 },
+            { "text": "Just click Drop out to free up your role cleanly for another member.", "pauseAfter": 0.55 },
+            { "text": "And if you know you can't make a future meeting, tap Can't attend — so the committee knows to leave you out of the draw.", "pauseAfter": 0.45 }
           ]
         }
       ]
@@ -121,9 +142,9 @@
           "callout": "Open Speeches in the top menu",
           "viewport": "desktop",
           "beats": [
-            { "text": "Click Speeches in the top menu to open your Speech Tracker.", "pauseAfter": 0.65 },
-            { "text": "At the top, the Next Speech banner highlights your upcoming milestone.", "pauseAfter": 0.55 },
-            { "text": "You'll also see handy shortcuts to add a speech, or read any new feedback waiting for you.", "pauseAfter": 0.5 }
+            { "text": "Click Speeches in the top menu to open your Speech Tracker.", "pauseAfter": 0.55 },
+            { "text": "At the top, the Next Speech banner highlights your upcoming milestone.", "pauseAfter": 0.45 },
+            { "text": "You'll also see handy shortcuts to add a speech, or read any new feedback waiting for you.", "pauseAfter": 0.45 }
           ]
         },
         {
@@ -131,11 +152,20 @@
           "label": "All four ASC pathways",
           "callout": "Your active pathway opens automatically",
           "viewport": "desktop",
+          "conceptPlate": {
+            "art": "concept-03-pathways.jpg",
+            "eyebrow": "Four Core Tracks",
+            "title": "Every ASC Pathway in One Place",
+            "bullets": [
+              "Foundation & Certificate of Achievement",
+              "Diploma & Applied Public Speaking",
+              "Tick off pre-portal speeches anytime"
+            ]
+          },
           "beats": [
-            { "text": "Inside My Progress, you'll find all four core ASC speaking pathways neatly laid out.", "pauseAfter": 0.65 },
-            { "text": "Foundation, Certificate of Achievement, Diploma in Public Speaking, and Applied Public Speaking.", "pauseAfter": 0.7 },
-            { "text": "Your current pathway opens automatically.", "pauseAfter": 0.55 },
-            { "text": "And if you already gave a speech before joining this website, you can tick it off using the pre-portal option.", "pauseAfter": 0.5 }
+            { "text": "Inside My Progress, you'll find all four core ASC speaking pathways neatly laid out: Foundation, Certificate of Achievement, Diploma in Public Speaking, and Applied Public Speaking.", "pauseAfter": 0.55 },
+            { "text": "Your current pathway opens automatically so you always know what comes next.", "pauseAfter": 0.45 },
+            { "text": "And if you already gave a speech before joining this website, you can tick it off using the pre-portal option.", "pauseAfter": 0.45 }
           ]
         },
         {
@@ -144,9 +174,9 @@
           "callout": "Just title, date, and level to start",
           "viewport": "desktop",
           "beats": [
-            { "text": "To log a planned or past speech, just click Add a Speech.", "pauseAfter": 0.65 },
-            { "text": "You only need three essentials to start: the speech title, the date, and your ASC level.", "pauseAfter": 0.7 },
-            { "text": "Everything else — like timing, your evaluator, or uploading a script — is neatly tucked away as optional, so the form stays calm and simple.", "pauseAfter": 0.5 }
+            { "text": "To log a planned or past speech, just click Add a Speech.", "pauseAfter": 0.55 },
+            { "text": "You only need three essentials to start: the speech title, the date, and your ASC level.", "pauseAfter": 0.6 },
+            { "text": "Everything else — like timing, your evaluator, or uploading a script — is neatly tucked away as optional, so the form stays calm and simple.", "pauseAfter": 0.45 }
           ]
         },
         {
@@ -155,9 +185,9 @@
           "callout": "View or print your club record",
           "viewport": "desktop",
           "beats": [
-            { "text": "Whenever you'd like a tidy summary of your journey, switch to the Record of Achievement tab.", "pauseAfter": 0.65 },
-            { "text": "It brings together your completed speeches and club roles in a clean, printable page.", "pauseAfter": 0.6 },
-            { "text": "And don't worry — all private notes and uploads stay completely hidden.", "pauseAfter": 0.5 }
+            { "text": "Whenever you'd like a tidy summary of your journey, switch to the Record of Achievement tab.", "pauseAfter": 0.55 },
+            { "text": "It brings together your completed speeches and club roles in a clean, printable page.", "pauseAfter": 0.5 },
+            { "text": "And don't worry — all private notes and uploads stay completely hidden.", "pauseAfter": 0.45 }
           ]
         }
       ]
@@ -174,9 +204,9 @@
           "callout": "Find your speech in My Speeches",
           "viewport": "desktop",
           "beats": [
-            { "text": "Uploading speech material is completely optional, and your privacy always comes first.", "pauseAfter": 0.7 },
-            { "text": "Open the My Speeches tab to find your speech card.", "pauseAfter": 0.55 },
-            { "text": "From here, you can attach scripts, slides, or a safe web link to an unlisted video recording.", "pauseAfter": 0.5 }
+            { "text": "Uploading speech material is completely optional, and your privacy always comes first.", "pauseAfter": 0.55 },
+            { "text": "Open the My Speeches tab to find your speech card.", "pauseAfter": 0.45 },
+            { "text": "From here, you can attach scripts, slides, or a safe web link to an unlisted video recording.", "pauseAfter": 0.45 }
           ]
         },
         {
@@ -184,10 +214,20 @@
           "label": "Choosing who can view uploads",
           "callout": "Default is Only me (private)",
           "viewport": "desktop",
+          "conceptPlate": {
+            "art": "concept-04-privacy.jpg",
+            "eyebrow": "Privacy First",
+            "title": "You Control Every Upload",
+            "bullets": [
+              "Only me (private) — default for all files",
+              "Me + Evaluator — optional advance preview",
+              "Club members — only when you choose"
+            ]
+          },
           "beats": [
-            { "text": "Every upload starts as Only me, private — so nobody else can open it unless you decide to share.", "pauseAfter": 0.7 },
-            { "text": "Pick Me plus my Evaluator if you'd like them to glance at your slides beforehand.", "pauseAfter": 0.6 },
-            { "text": "Or choose Shared with club members only if you're happy for the whole club to see it.", "pauseAfter": 0.5 }
+            { "text": "Every upload starts as Only me, private — so nobody else can open it unless you decide to share.", "pauseAfter": 0.55 },
+            { "text": "Pick Me plus my Evaluator if you'd like them to glance at your slides beforehand.", "pauseAfter": 0.5 },
+            { "text": "Or choose Shared with club members only if you're happy for the whole club to see it.", "pauseAfter": 0.45 }
           ]
         },
         {
@@ -195,10 +235,15 @@
           "label": "Paper slip upload on your phone",
           "callout": "Snap a photo of handwritten feedback",
           "viewport": "mobile",
+          "stepLabels": [
+            "Open your speech in My Speeches",
+            "Scroll to Handwritten evaluation slip",
+            "Snap a photo — stored privately"
+          ],
           "beats": [
-            { "text": "If you get a handwritten paper evaluation slip on club night, you can save it straight from your phone.", "pauseAfter": 0.65 },
-            { "text": "Open your speech, scroll to Handwritten evaluation slip, and choose a photo from your camera or files.", "pauseAfter": 0.65 },
-            { "text": "Paper slips are always stored privately — just for you.", "pauseAfter": 0.5 }
+            { "text": "If you get a handwritten paper evaluation slip on club night, you can save it straight from your phone.", "pauseAfter": 0.55 },
+            { "text": "Open your speech, scroll to Handwritten evaluation slip, and choose a photo from your camera or files.", "pauseAfter": 0.55 },
+            { "text": "Paper slips are always stored privately — just for you.", "pauseAfter": 0.45 }
           ]
         }
       ]
@@ -215,9 +260,9 @@
           "callout": "Only you, the author, and admins can read this",
           "viewport": "desktop",
           "beats": [
-            { "text": "All written feedback in the portal is strictly speaker-private.", "pauseAfter": 0.65 },
-            { "text": "Open My Speeches to read your evaluator notes and encouraging slips from fellow members.", "pauseAfter": 0.6 },
-            { "text": "A small badge lets you know whenever something new arrives — and you can turn feedback emails on or off right at the top of the page.", "pauseAfter": 0.5 }
+            { "text": "All written feedback in the portal is strictly speaker-private.", "pauseAfter": 0.55 },
+            { "text": "Open My Speeches to read your evaluator notes and encouraging slips from fellow members.", "pauseAfter": 0.5 },
+            { "text": "A small badge lets you know whenever something new arrives — and you can turn feedback emails on or off right at the top of the page.", "pauseAfter": 0.45 }
           ]
         },
         {
@@ -225,10 +270,15 @@
           "label": "Leaving an evaluation on your phone",
           "callout": "Open Give Feedback on club night",
           "viewport": "mobile",
+          "stepLabels": [
+            "Tap Give Feedback on your phone",
+            "Review the speaker's aims at the top",
+            "Note strengths & one gentle next step"
+          ],
           "beats": [
-            { "text": "On club night, tap Give Feedback on your phone.", "pauseAfter": 0.6 },
-            { "text": "Any speeches you're evaluating sit right at the top, complete with their aims.", "pauseAfter": 0.6 },
-            { "text": "Just jot down what went well, what could be even stronger, and one gentle thing to try next.", "pauseAfter": 0.5 }
+            { "text": "On club night, tap Give Feedback on your phone.", "pauseAfter": 0.5 },
+            { "text": "Any speeches you're evaluating sit right at the top, complete with their aims.", "pauseAfter": 0.5 },
+            { "text": "Just jot down what went well, what could be even stronger, and one gentle thing to try next.", "pauseAfter": 0.45 }
           ]
         },
         {
@@ -236,10 +286,15 @@
           "label": "Quick encouragement for fellow speakers",
           "callout": "Leave a warm note (named or anonymous)",
           "viewport": "mobile",
+          "stepLabels": [
+            "Find fellow speakers by meeting night",
+            "Write a short, encouraging note",
+            "Tick anonymous if you prefer"
+          ],
           "beats": [
-            { "text": "Just below, you'll see fellow speakers grouped by meeting night.", "pauseAfter": 0.6 },
-            { "text": "Share a warm note about what worked well, add a gentle suggestion if you like, and tick anonymous if you prefer.", "pauseAfter": 0.65 },
-            { "text": "Only that speaker will ever see your note.", "pauseAfter": 0.5 }
+            { "text": "Just below, you'll see fellow speakers grouped by meeting night.", "pauseAfter": 0.5 },
+            { "text": "Share a warm note about what worked well, add a gentle suggestion if you like, and tick anonymous if you prefer.", "pauseAfter": 0.55 },
+            { "text": "Only that speaker will ever see your note.", "pauseAfter": 0.45 }
           ]
         }
       ]
@@ -256,9 +311,9 @@
           "callout": "Click Resources in the top menu",
           "viewport": "desktop",
           "beats": [
-            { "text": "Taking on a new club-night role? Click Resources in the top menu.", "pauseAfter": 0.65 },
-            { "text": "You'll find this video guide right at the top.", "pauseAfter": 0.5 },
-            { "text": "Below it are friendly preparation sheets for Chairperson, Timekeeper, Topics Chair, Evaluator, and General Evaluator.", "pauseAfter": 0.5 }
+            { "text": "Taking on a new club-night role? Click Resources in the top menu.", "pauseAfter": 0.55 },
+            { "text": "You'll find this video guide right at the top.", "pauseAfter": 0.45 },
+            { "text": "Below it are friendly preparation sheets for Chairperson, Timekeeper, Topics Chair, Evaluator, and General Evaluator.", "pauseAfter": 0.45 }
           ]
         },
         {
@@ -267,9 +322,9 @@
           "callout": "Print a clean one-page guide anytime",
           "viewport": "desktop",
           "beats": [
-            { "text": "Open any role card for step-by-step tips, timing guidance, and handy templates.", "pauseAfter": 0.6 },
-            { "text": "Every guide prints cleanly onto one sheet if you like having paper notes beside you.", "pauseAfter": 0.6 },
-            { "text": "And on your phone, you can tap Save for offline next to any PDF sheet to keep a copy ready for club night.", "pauseAfter": 0.55 }
+            { "text": "Open any role card for step-by-step tips, timing guidance, and handy templates.", "pauseAfter": 0.5 },
+            { "text": "Every guide prints cleanly onto one sheet if you like having paper notes beside you.", "pauseAfter": 0.5 },
+            { "text": "And on your phone, you can tap Save for offline next to any PDF sheet to keep a copy ready for club night.", "pauseAfter": 0.45 }
           ]
         }
       ]
@@ -285,12 +340,17 @@
           "label": "Installing on iPhone",
           "callout": "Safari Share → Add to Home Screen",
           "viewport": "mobile",
+          "stepLabels": [
+            "Open in Safari or Chrome & tap Share",
+            "Choose Add to Home Screen, then Add",
+            "Sign in once — stay signed in after"
+          ],
           "beats": [
-            { "text": "You can install the Winchburgh portal straight onto your phone — no app store needed.", "pauseAfter": 0.65 },
-            { "text": "On iPhone, open the portal in Safari or Chrome and tap the Share button.", "pauseAfter": 0.6 },
-            { "text": "Choose Add to Home Screen, then tap Add.", "pauseAfter": 0.6 },
-            { "text": "The first time you open the new Winchburgh icon, sign in once and you'll stay signed in afterwards.", "pauseAfter": 0.6 },
-            { "text": "You can always find these steps again inside your Profile.", "pauseAfter": 0.5 }
+            { "text": "You can install the Winchburgh portal straight onto your phone — no app store needed.", "pauseAfter": 0.55 },
+            { "text": "On iPhone, open the portal in Safari or Chrome and tap the Share button.", "pauseAfter": 0.5 },
+            { "text": "Choose Add to Home Screen, then tap Add.", "pauseAfter": 0.5 },
+            { "text": "The first time you open the new Winchburgh icon, sign in once and you'll stay signed in afterwards.", "pauseAfter": 0.5 },
+            { "text": "You can always find these steps again inside your Profile.", "pauseAfter": 0.45 }
           ]
         },
         {
@@ -298,11 +358,16 @@
           "label": "Installing on Android & navigation",
           "callout": "Tap Install app & use the bottom bar",
           "viewport": "mobile",
+          "stepLabels": [
+            "Tap Install app on Dashboard or Profile",
+            "Use the bottom bar for quick navigation",
+            "Check the top pill for sync status"
+          ],
           "beats": [
-            { "text": "On Android in Chrome, it's even quicker.", "pauseAfter": 0.55 },
-            { "text": "Just tap the Install app button on your Dashboard or in Profile for a one-tap install.", "pauseAfter": 0.65 },
-            { "text": "Once open on your phone, the bottom tab bar keeps Dashboard, Speeches, Resources, and Profile right under your thumb.", "pauseAfter": 0.65 },
-            { "text": "And the small status pill at the top shows whether you're online, offline, or have saved notes waiting to sync.", "pauseAfter": 0.5 }
+            { "text": "On Android in Chrome, it's even quicker.", "pauseAfter": 0.45 },
+            { "text": "Just tap the Install app button on your Dashboard or in Profile for a one-tap install.", "pauseAfter": 0.55 },
+            { "text": "Once open on your phone, the bottom tab bar keeps Dashboard, Speeches, Resources, and Profile right under your thumb.", "pauseAfter": 0.55 },
+            { "text": "And the small status pill at the top shows whether you're online, offline, or have saved notes waiting to sync.", "pauseAfter": 0.45 }
           ]
         },
         {
@@ -310,10 +375,15 @@
           "label": "Saving role PDFs for offline",
           "callout": "Tap Save for offline on any role PDF",
           "viewport": "mobile",
+          "stepLabels": [
+            "Meetings & text guides cache automatically",
+            "Open Resources & pick your club role",
+            "Tap Save for offline on any PDF sheet"
+          ],
           "beats": [
-            { "text": "Every time you open the app online, your upcoming meetings, speeches, and text role guides are saved automatically.", "pauseAfter": 0.65 },
-            { "text": "If you'd also like a PDF sheet in the meeting room, tap Resources in the bottom bar and open your role.", "pauseAfter": 0.65 },
-            { "text": "Tap Save for offline next to any PDF — it switches to Saved offline, ready whenever you need it.", "pauseAfter": 0.5 }
+            { "text": "Every time you open the app online, your upcoming meetings, speeches, and text role guides are saved automatically.", "pauseAfter": 0.55 },
+            { "text": "If you'd also like a PDF sheet in the meeting room, tap Resources in the bottom bar and open your role.", "pauseAfter": 0.55 },
+            { "text": "Tap Save for offline next to any PDF — it switches to Saved offline, ready whenever you need it.", "pauseAfter": 0.45 }
           ]
         },
         {
@@ -321,12 +391,27 @@
           "label": "Club-night offline notes & auto-sync",
           "callout": "Draft notes offline — auto-syncs later",
           "viewport": "mobile",
+          "conceptPlate": {
+            "art": "concept-07-offline-sync.jpg",
+            "eyebrow": "Built for Venue Wi-Fi",
+            "title": "Works Offline, Auto-Syncs Later",
+            "bullets": [
+              "Meeting Pack caches automatically online",
+              "Draft evaluations & notes with zero signal",
+              "Sends safely once connection returns"
+            ]
+          },
+          "stepLabels": [
+            "Check tonight's saved Meeting Pack",
+            "Draft evaluations or notes offline",
+            "Auto-syncs when signal returns"
+          ],
           "beats": [
-            { "text": "If the venue Wi-Fi drops or turns sluggish, the app switches quickly to your saved Meeting Pack.", "pauseAfter": 0.65 },
-            { "text": "You can still check tonight's agenda, then tap Speeches to write an evaluation or encouragement note.", "pauseAfter": 0.65 },
-            { "text": "Your note saves safely to Pending Sync on your phone — tap the pill at the top anytime to review or edit drafts.", "pauseAfter": 0.65 },
-            { "text": "As soon as signal returns, everything sends automatically in the background.", "pauseAfter": 0.7 },
-            { "text": "Thanks so much for watching — and enjoy your time with Winchburgh Speakers Club.", "pauseAfter": 0.6 }
+            { "text": "If the venue Wi-Fi drops or turns sluggish, the app switches quickly to your saved Meeting Pack.", "pauseAfter": 0.55 },
+            { "text": "You can still check tonight's agenda, then tap Speeches to write an evaluation or encouragement note.", "pauseAfter": 0.55 },
+            { "text": "Your note saves safely to Pending Sync on your phone — tap the pill at the top anytime to review or edit drafts.", "pauseAfter": 0.55 },
+            { "text": "As soon as signal returns, everything sends automatically in the background.", "pauseAfter": 0.55 },
+            { "text": "Thanks so much for watching — and enjoy your time with Winchburgh Speakers Club.", "pauseAfter": 0.5 }
           ]
         }
       ]

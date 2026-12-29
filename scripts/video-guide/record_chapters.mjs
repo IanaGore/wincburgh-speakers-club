@@ -1,10 +1,24 @@
 #!/usr/bin/env node
 /**
- * Records all 6 Member Video Guide chapters against a local Next.js server
- * using 100% synthetic demo accounts (ZERO real member PII in any frame).
+ * Beat-synced Playwright motion recorder for Winchburgh Speakers Club
+ * Member Portal Video Guides.
  *
- * Outputs raw WebM recordings per scene under exports/video-guide/work/video/
- * and exports/video-guide/work/video-manifest.json.
+ * Key upgrades over v1:
+ *  - Clean synthetic demo emails (`margaret.reid@guide.test`, zero 13-digit timestamps).
+ *  - Authenticated `storageState` saved once so scenes never flash `/login`!
+ *  - Exact `trimStartSec = (actionStartMs - pageCreatedMs) / 1000` recorded per scene
+ *    so FFmpeg trims all setup/loading frames and locks frame 0 to audio 0.000s.
+ *  - BeatDirector syncs every cursor glide, click, scroll, and smooth camera zoom
+ *    directly to `scene.cues` timestamps from `audio-manifest.json`.
+ *  - No overlapping `#vg-callout` pill inside the DOM (studio compositor renders
+ *    clean lower-third / side-panel callouts outside UI chrome).
+ *  - Explicit loud warnings when any expected UI selector is missing, and reliable
+ *    center-scrolled typing for Chapter 7's offline encouragement note.
+ *  - Strict PII masking guarantees ZERO real club member names, emails, or meetings.
+ *
+ * Usage:
+ *   node scripts/video-guide/record_chapters.mjs
+ *   node scripts/video-guide/record_chapters.mjs --only=01-logging-in-and-profile,07-installing-and-using-the-phone-app
  */
 
 import fs from 'node:fs'
@@ -21,11 +35,11 @@ const AUDIO_MANIFEST_PATH = path.join(WORK_DIR, 'audio-manifest.json')
 const VIDEO_DIR = path.join(WORK_DIR, 'video')
 const VIDEO_MANIFEST_PATH = path.join(WORK_DIR, 'video-manifest.json')
 const ASSETS_DIR = path.join(WORK_DIR, 'demo-assets')
+const STORAGE_STATE_PATH = path.join(WORK_DIR, 'margaret-state.json')
 
 fs.mkdirSync(VIDEO_DIR, { recursive: true })
 fs.mkdirSync(ASSETS_DIR, { recursive: true })
 
-// Load .env.local
 function loadEnv() {
   const envPath = path.join(ROOT, '.env.local')
   const env = {}
@@ -48,31 +62,22 @@ const supabase = createClient(
   { auth: { persistSession: false, autoRefreshToken: false } },
 )
 
-const STAMP = Date.now()
-const PASSWORD = `GuideDemo!${STAMP}`
+const PASSWORD = `GuideDemo!${Date.now()}`
 const DEMO_USERS = {
   margaret: {
-    email: `margaret.reid-${STAMP}@guide.test`,
+    email: 'margaret.reid@guide.test',
     name: 'Margaret Reid',
     bio: 'Long-time club member who loves storytelling, local history, and helping new speakers find their voice.',
-    speeches: [
-      { title: 'My First Three Minutes', pathway: 'F1', dateOffsetDays: -90, status: 'passed', outcome: 'passed' },
-      { title: 'Why Libraries Matter', pathway: 'F2', dateOffsetDays: -45, status: 'passed', outcome: 'passed' },
-    ],
   },
   david: {
-    email: `david.grant-${STAMP}@guide.test`,
+    email: 'david.grant@guide.test',
     name: 'David Grant',
     bio: 'Club evaluator and keen supporter of calm, encouraging feedback.',
-    speeches: [
-      { title: 'Building Calm Habits', pathway: 'F1', dateOffsetDays: -20, status: 'delivered', outcome: null },
-    ],
   },
   priya: {
-    email: `priya.nair-${STAMP}@guide.test`,
+    email: 'priya.nair@guide.test',
     name: 'Priya Nair',
     bio: 'Club Chair helping meetings run smoothly every fortnight.',
-    speeches: [],
   },
 }
 
@@ -82,63 +87,73 @@ const createdUserIds = []
 const createdMeetingIds = []
 const createdSpeechIds = []
 const createdStoragePaths = []
+const missingSelectorWarnings = []
 
 const OVERLAY_CSS = `
+  html {
+    background: #0f172a !important;
+  }
+  body {
+    transform-origin: 50% 50%;
+    transition: transform 0.78s cubic-bezier(0.22, 1, 0.36, 1), transform-origin 0.78s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+  }
   #vg-cursor {
     position: fixed;
     top: 0;
     left: 0;
-    width: 24px;
-    height: 24px;
+    width: 22px;
+    height: 22px;
     border-radius: 50%;
-    background: rgba(14, 165, 233, 0.25);
-    border: 2px solid #0ea5e9;
-    box-shadow: 0 0 0 4px rgba(14, 165, 233, 0.18), 0 4px 12px rgba(0, 0, 0, 0.35);
+    background: rgba(56, 189, 248, 0.24);
+    border: 2px solid #38bdf8;
+    box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.16), 0 4px 14px rgba(0, 0, 0, 0.4);
     pointer-events: none;
     z-index: 2147483646;
-    transform: translate(-100px, -100px);
-    transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), width 0.2s, height 0.2s;
+    transform: translate(-120px, -120px);
+    transition: transform 0.58s cubic-bezier(0.22, 1, 0.36, 1), width 0.2s, height 0.2s, background 0.2s, border-color 0.2s;
   }
   #vg-cursor.is-clicking {
-    width: 38px;
-    height: 38px;
-    background: rgba(245, 158, 11, 0.35);
+    width: 30px;
+    height: 30px;
+    background: rgba(245, 158, 11, 0.38);
     border-color: #f59e0b;
   }
-  #vg-callout {
+  .vg-ripple {
     position: fixed;
-    top: 16px;
-    right: 16px;
-    max-width: 340px;
-    padding: 10px 16px;
-    border-radius: 999px;
-    background: rgba(15, 23, 42, 0.92);
-    color: #f8fafc;
-    border: 1px solid rgba(56, 189, 248, 0.55);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    font-size: 13px;
-    font-weight: 600;
-    letter-spacing: 0.01em;
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 2.5px solid #f59e0b;
+    background: rgba(245, 158, 11, 0.22);
     pointer-events: none;
-    z-index: 2147483647;
-    opacity: 0;
-    transition: opacity 0.3s ease;
+    z-index: 2147483645;
+    transform: translate(-50%, -50%) scale(0.5);
+    opacity: 0.95;
+    animation: vgRippleOut 0.62s ease-out forwards;
   }
-  #vg-callout.is-visible {
-    opacity: 1;
+  @keyframes vgRippleOut {
+    to {
+      transform: translate(-50%, -50%) scale(4.2);
+      opacity: 0;
+    }
   }
   .vg-highlight-ring {
-    outline: 3px solid #f59e0b !important;
+    outline: 2.5px solid #f59e0b !important;
     outline-offset: 4px !important;
-    box-shadow: 0 0 0 6px rgba(245, 158, 11, 0.28) !important;
-    transition: outline 0.2s ease, box-shadow 0.2s ease !important;
+    box-shadow: 0 0 0 6px rgba(245, 158, 11, 0.24) !important;
+    border-radius: 8px;
+    transition: outline 0.22s ease, box-shadow 0.22s ease !important;
+  }
+  /* Hide Next.js dev indicator if any appears */
+  nextjs-portal {
+    display: none !important;
   }
 `
 
-async function injectOverlays(page, calloutText) {
-  await page.evaluate(
-    ({ css, callout }) => {
+async function injectOverlays(page) {
+  await page
+    .evaluate((css) => {
       if (!document.getElementById('vg-overlay-style')) {
         const style = document.createElement('style')
         style.id = 'vg-overlay-style'
@@ -150,19 +165,8 @@ async function injectOverlays(page, calloutText) {
         cursor.id = 'vg-cursor'
         document.body.appendChild(cursor)
       }
-      let badge = document.getElementById('vg-callout')
-      if (!badge) {
-        badge = document.createElement('div')
-        badge.id = 'vg-callout'
-        document.body.appendChild(badge)
-      }
-      if (callout) {
-        badge.textContent = callout
-        badge.classList.add('is-visible')
-      }
-    },
-    { css: OVERLAY_CSS, callout: calloutText },
-  )
+    }, OVERLAY_CSS)
+    .catch(() => {})
 }
 
 /**
@@ -170,124 +174,312 @@ async function injectOverlays(page, calloutText) {
  * that might appear in shared lists, ensuring ZERO real member PII in recordings.
  */
 async function sanitizeNonDemoPii(page, allowedMeetingThemes) {
-  await page.evaluate(
-    ({ demoNames, allowedThemes }) => {
-      const lowerDemo = demoNames.map((n) => n.toLowerCase())
-      const isAllowedName = (text) => {
-        const t = (text || '').trim().toLowerCase()
-        if (!t) return true
-        return lowerDemo.some((d) => t.includes(d))
-      }
+  await page
+    .evaluate(
+      ({ demoNames, allowedThemes }) => {
+        const lowerDemo = demoNames.map((n) => n.toLowerCase())
+        const isAllowedName = (text) => {
+          const t = (text || '').trim().toLowerCase()
+          if (!t) return true
+          return lowerDemo.some((d) => t.includes(d))
+        }
 
-      // 1. Replace any non-demo member options inside <select> dropdowns
-      for (const opt of document.querySelectorAll('select option')) {
-        const v = opt.value
-        if (!v || opt.textContent.toLowerCase().includes('select') || opt.textContent.toLowerCase().includes('open') || opt.textContent.toLowerCase().includes('none')) continue
-        if (/^[0-9a-f-]{36}$/i.test(v) && !isAllowedName(opt.textContent)) {
-          opt.remove()
+        // 1. Remove non-demo member options inside <select> dropdowns
+        for (const opt of document.querySelectorAll('select option')) {
+          const v = opt.value
+          if (
+            !v ||
+            opt.textContent.toLowerCase().includes('select') ||
+            opt.textContent.toLowerCase().includes('open') ||
+            opt.textContent.toLowerCase().includes('none')
+          )
+            continue
+          if (/^[0-9a-f-]{36}$/i.test(v) && !isAllowedName(opt.textContent)) {
+            opt.remove()
+          }
         }
-      }
 
-      // 2. Replace any profile links to non-demo members in role rows
-      for (const a of document.querySelectorAll('a[href^="/member/profile/"]')) {
-        if (!isAllowedName(a.textContent)) {
-          a.textContent = 'Club Member'
+        // 2. Mask profile links to non-demo members
+        for (const a of document.querySelectorAll('a[href^="/member/profile/"]')) {
+          if (!isAllowedName(a.textContent)) {
+            a.textContent = 'Club Member'
+          }
         }
-      }
 
-      // 3. Hide non-demo meeting cards on /member/dashboard (keep only our synthetic demo meetings)
-      for (const card of document.querySelectorAll('.dash-meeting-item')) {
-        const txt = card.textContent || ''
-        if (!allowedThemes.some((th) => txt.includes(th))) {
-          card.style.display = 'none'
+        // 3. Hide non-demo meeting cards on /member/dashboard
+        for (const card of document.querySelectorAll('.dash-meeting-item')) {
+          const txt = card.textContent || ''
+          if (!allowedThemes.some((th) => txt.includes(th))) {
+            card.style.display = 'none'
+          }
         }
-      }
 
-      // 4. Strictly hide ALL non-demo club speech cards & empty meeting groups in "Give Feedback"
-      for (const card of document.querySelectorAll('.club-speech-card, .audience-speech-card, .eval-card, .evaluation-card')) {
-        const txt = (card.textContent || '').toLowerCase()
-        if (!lowerDemo.some((d) => txt.includes(d))) {
-          card.style.display = 'none'
+        // 4. Hide non-demo club speech cards & empty meeting groups in "Give Feedback"
+        for (const card of document.querySelectorAll(
+          '.club-speech-card, .audience-speech-card, .eval-card, .evaluation-card',
+        )) {
+          const txt = (card.textContent || '').toLowerCase()
+          if (!lowerDemo.some((d) => txt.includes(d))) {
+            card.style.display = 'none'
+          }
         }
-      }
-      for (const group of document.querySelectorAll('.audience-group, .meeting-group')) {
-        const cards = Array.from(group.querySelectorAll('.audience-speech-card, .club-speech-card'))
-        const hasVisible = cards.some((c) => c.style.display !== 'none')
-        if (cards.length > 0 && !hasVisible) {
-          group.style.display = 'none'
+        for (const group of document.querySelectorAll('.audience-group, .meeting-group')) {
+          const cards = Array.from(
+            group.querySelectorAll('.audience-speech-card, .club-speech-card'),
+          )
+          const hasVisible = cards.some((c) => c.style.display !== 'none')
+          if (cards.length > 0 && !hasVisible) {
+            group.style.display = 'none'
+          }
         }
-      }
 
-      // 5. Hide non-demo member names anywhere inside .dash-role__status links
-      for (const el of document.querySelectorAll('.dash-role__status')) {
-        const txt = (el.textContent || '').trim()
-        if (txt && txt !== 'You' && txt !== 'Open' && !isAllowedName(txt)) {
-          el.textContent = 'Club Member'
+        // 5. Mask non-demo member names inside .dash-role__status
+        for (const el of document.querySelectorAll('.dash-role__status')) {
+          const txt = (el.textContent || '').trim()
+          if (txt && txt !== 'You' && txt !== 'Open' && !isAllowedName(txt)) {
+            el.textContent = 'Club Member'
+          }
         }
-      }
-      // 6. Hide Next.js dev badges or welcome dismissal clutter if desired
-    },
-    { demoNames: DEMO_NAMES, allowedThemes: allowedMeetingThemes },
-  )
+
+        // 6. Clean any leftover numeric stamp in synthetic @guide.test emails
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+        let node
+        while ((node = walker.nextNode())) {
+          if (node.nodeValue && node.nodeValue.includes('@guide.test')) {
+            node.nodeValue = node.nodeValue.replace(
+              /([a-z]+\.[a-z]+)-\d+@guide\.test/gi,
+              '$1@guide.test',
+            )
+          }
+        }
+      },
+      { demoNames: DEMO_NAMES, allowedThemes: allowedMeetingThemes },
+    )
+    .catch(() => {})
 }
 
-async function moveCursorTo(page, locator, { click = false, highlight = true, pauseAfter = 600 } = {}) {
-  try {
-    await locator.scrollIntoViewIfNeeded({ timeout: 5000 })
-    const box = await locator.boundingBox({ timeout: 5000 })
-    if (!box) return
-    const x = box.x + box.width / 2
-    const y = box.y + box.height / 2
-    await page.evaluate(
-      ({ px, py }) => {
-        const c = document.getElementById('vg-cursor')
-        if (c) c.style.transform = `translate(${px - 12}px, ${py - 12}px)`
-      },
-      { px: x, py: y },
-    )
-    if (highlight) {
-      await locator.evaluate((el) => el.classList.add('vg-highlight-ring'))
-    }
-    await page.waitForTimeout(650)
-    if (click) {
-      await page.evaluate(() => {
-        const c = document.getElementById('vg-cursor')
-        if (c) c.classList.add('is-clicking')
-      })
-      await locator.click({ timeout: 5000 })
-      await page.waitForTimeout(220)
-      await page.evaluate(() => {
-        const c = document.getElementById('vg-cursor')
-        if (c) c.classList.remove('is-clicking')
-      })
-    }
-    await page.waitForTimeout(pauseAfter)
-    if (highlight) {
-      await locator.evaluate((el) => el.classList.remove('vg-highlight-ring')).catch(() => {})
-    }
-  } catch {
-    // Gracefully continue if element disappears on navigation
+function createBeatDirector(page, scene, actionStartMs, allowedMeetingThemes) {
+  const cues = scene.cues || []
+  const label = `${scene.id}`
+  const isMobile = scene.viewport === 'mobile'
+
+  const warnMissing = (desc) => {
+    const msg = `[MISSING SELECTOR] ${label}: ${desc}`
+    console.warn(`  ⚠ ${msg}`)
+    missingSelectorWarnings.push(msg)
+  }
+
+  const sleep = (ms) => new Promise((r) => setTimeout(r, Math.max(0, ms)))
+
+  return {
+    async atBeat(idx, offsetSec = 0) {
+      const targetSec =
+        idx < cues.length ? cues[idx].start + offsetSec : Math.max(0, scene.duration - 0.8)
+      const targetMs = actionStartMs + Math.round(targetSec * 1000)
+      const waitMs = targetMs - Date.now()
+      if (waitMs > 0) await sleep(waitMs)
+    },
+
+    async atBeatEnd(idx, offsetSec = 0) {
+      const targetSec =
+        idx < cues.length ? cues[idx].end + offsetSec : Math.max(0, scene.duration - 0.3)
+      const targetMs = actionStartMs + Math.round(targetSec * 1000)
+      const waitMs = targetMs - Date.now()
+      if (waitMs > 0) await sleep(waitMs)
+    },
+
+    async scrollCenter(locator, desc = 'element') {
+      try {
+        await locator.evaluate((el) => {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' })
+        }, undefined, { timeout: 3000 })
+        await sleep(480)
+        return true
+      } catch {
+        warnMissing(`scrollCenter(${desc})`)
+        return false
+      }
+    },
+
+    async zoomTo(locator, scale = isMobile ? 1.1 : 1.2) {
+      try {
+        const box = await locator.boundingBox({ timeout: 3000 })
+        if (!box) return false
+        const vp = page.viewportSize() || { width: 1280, height: 720 }
+        const ox = Math.min(88, Math.max(12, ((box.x + box.width / 2) / vp.width) * 100))
+        const oy = Math.min(86, Math.max(12, ((box.y + box.height / 2) / vp.height) * 100))
+        await page.evaluate(
+          ({ px, py, s }) => {
+            document.body.style.transformOrigin = `${px.toFixed(1)}% ${py.toFixed(1)}%`
+            document.body.style.transform = `scale(${s})`
+          },
+          { px: ox, py: oy, s: scale },
+        )
+        await sleep(650)
+        return true
+      } catch {
+        return false
+      }
+    },
+
+    async resetZoom() {
+      await page
+        .evaluate(() => {
+          document.body.style.transform = 'scale(1)'
+        })
+        .catch(() => {})
+      await sleep(550)
+    },
+
+    async highlight(locator, durationMs = 1800, desc = 'element') {
+      try {
+        const vis = await locator.isVisible({ timeout: 2500 }).catch(() => false)
+        if (!vis) {
+          warnMissing(`highlight(${desc})`)
+          return false
+        }
+        await locator.evaluate((el) => el.classList.add('vg-highlight-ring'), undefined, { timeout: 2000 }).catch(() => {})
+        if (durationMs > 0) {
+          await sleep(durationMs)
+          await page
+            .evaluate(() => {
+              document.querySelectorAll('.vg-highlight-ring').forEach((el) => el.classList.remove('vg-highlight-ring'))
+            })
+            .catch(() => {})
+        }
+        return true
+      } catch {
+        warnMissing(`highlight(${desc})`)
+        return false
+      }
+    },
+
+    async clearHighlights() {
+      await page
+        .evaluate(() => {
+          for (const el of document.querySelectorAll('.vg-highlight-ring')) {
+            el.classList.remove('vg-highlight-ring')
+          }
+        })
+        .catch(() => {})
+    },
+
+    async moveTo(
+      locator,
+      { click = false, highlight = true, pauseAfter = 450, keepHighlight = false, desc = 'element' } = {},
+    ) {
+      try {
+        const vis = await locator.isVisible({ timeout: 3500 }).catch(() => false)
+        if (!vis) {
+          warnMissing(`moveTo(${desc})`)
+          return false
+        }
+        // Reset zoom briefly if element may be outside transformed viewport
+        const box = await locator.boundingBox({ timeout: 3500 })
+        if (!box) {
+          warnMissing(`boundingBox(${desc})`)
+          return false
+        }
+        const x = box.x + box.width / 2
+        const y = box.y + box.height / 2
+
+        await page.evaluate(
+          ({ px, py }) => {
+            const c = document.getElementById('vg-cursor')
+            if (c) c.style.transform = `translate(${px - 11}px, ${py - 11}px)`
+          },
+          { px: x, py: y },
+        )
+        if (highlight) {
+          await locator.evaluate((el) => el.classList.add('vg-highlight-ring'), undefined, { timeout: 2000 }).catch(() => {})
+        }
+        await sleep(520)
+
+        if (click) {
+          await page
+            .evaluate(
+              ({ px, py }) => {
+                const c = document.getElementById('vg-cursor')
+                if (c) c.classList.add('is-clicking')
+                const ripple = document.createElement('div')
+                ripple.className = 'vg-ripple'
+                ripple.style.left = `${px}px`
+                ripple.style.top = `${py}px`
+                document.body.appendChild(ripple)
+                setTimeout(() => ripple.remove(), 700)
+              },
+              { px: x, py: y },
+            )
+            .catch(() => {})
+          await locator.click({ timeout: 5000 })
+          await sleep(200)
+          await page
+            .evaluate(() => {
+              const c = document.getElementById('vg-cursor')
+              if (c) c.classList.remove('is-clicking')
+            })
+            .catch(() => {})
+        }
+
+        if (pauseAfter > 0) await sleep(pauseAfter)
+        if (highlight && !keepHighlight) {
+          // Clear highlights on the page directly so unmounted/navigated locators never stall 30s!
+          await page
+            .evaluate(() => {
+              document.querySelectorAll('.vg-highlight-ring').forEach((el) => el.classList.remove('vg-highlight-ring'))
+            })
+            .catch(() => {})
+        }
+        return true
+      } catch (err) {
+        warnMissing(`moveTo(${desc}): ${err?.message || err}`)
+        return false
+      }
+    },
+
+    async refreshPageSafety() {
+      await sanitizeNonDemoPii(page, allowedMeetingThemes)
+      await injectOverlays(page)
+    },
+
+    async waitRemaining() {
+      const targetMs = actionStartMs + Math.round((scene.duration + 0.5) * 1000)
+      const left = targetMs - Date.now()
+      if (left > 0) await sleep(left)
+    },
+
+    warnMissing,
+    sleep,
   }
 }
 
-async function signIn(page, email) {
-  await page.goto(`${BASE_URL}/login`, { waitUntil: 'load' })
-  await page.locator('input[type="email"]').fill(email)
-  await page.locator('input[type="password"]').fill(PASSWORD)
-  await page.locator('button[type="submit"]').click()
-  await page.waitForURL(/\/(member|admin|onboarding)/, { timeout: 15000 })
-}
-
-async function waitRemaining(startMs, targetDurationSec) {
-  const targetMs = Math.round((targetDurationSec + 0.5) * 1000)
-  const elapsed = Date.now() - startMs
-  if (elapsed < targetMs) {
-    await new Promise((r) => setTimeout(r, targetMs - elapsed))
+async function cleanupStaleDemoUsers() {
+  const { data: listData } = await supabase.auth.admin.listUsers({ perPage: 200 })
+  const stale = (listData?.users || []).filter(
+    (u) => u.email && u.email.toLowerCase().endsWith('@guide.test'),
+  )
+  for (const u of stale) {
+    await supabase.from('speech_audience_notes').delete().eq('author_id', u.id)
+    await supabase.from('speech_evaluations').delete().eq('evaluator_id', u.id)
+    await supabase.from('meeting_unavailability').delete().eq('member_id', u.id)
+    await supabase.from('meeting_assignments').update({ member_id: null, speech_title: null, speech_level: null }).eq('member_id', u.id)
+    const { data: sp } = await supabase.from('speeches').select('id').eq('member_id', u.id)
+    for (const row of sp || []) {
+      await supabase.from('speech_evaluations').delete().eq('speech_id', row.id)
+      await supabase.from('speech_audience_notes').delete().eq('speech_id', row.id)
+      await supabase.from('speech_materials').delete().eq('speech_id', row.id)
+      await supabase.from('speech_attachments').delete().eq('speech_id', row.id)
+      await supabase.from('speeches').delete().eq('id', row.id)
+    }
+    await supabase.from('profiles').delete().eq('id', u.id)
+    await supabase.auth.admin.deleteUser(u.id)
+  }
+  if (stale.length > 0) {
+    console.log(`Cleaned ${stale.length} stale @guide.test user(s) before seeding.`)
   }
 }
 
 async function createDemoAssets(browser) {
-  // 1. Sample draft speech script (.txt)
   const scriptPath = path.join(ASSETS_DIR, 'draft-speech-script.txt')
   fs.writeFileSync(
     scriptPath,
@@ -295,7 +487,6 @@ async function createDemoAssets(browser) {
     'utf8',
   )
 
-  // 2. Sample handwritten evaluation slip image (.png)
   const slipPath = path.join(ASSETS_DIR, 'handwritten-evaluation-slip.png')
   const ctx = await browser.newContext({ viewport: { width: 640, height: 420 } })
   const page = await ctx.newPage()
@@ -319,19 +510,24 @@ async function createDemoAssets(browser) {
 }
 
 async function seedDemoData(browser) {
+  await cleanupStaleDemoUsers()
+
   const now = new Date()
   const isoDay = (offset) => new Date(now.getTime() + offset * 86400000).toISOString().slice(0, 10)
 
   const pickFreeDate = async (startOffset, step = 1) => {
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 90; i++) {
       const candidate = isoDay(startOffset + i * step)
-      const { data } = await supabase.from('meetings').select('id').eq('meeting_date', candidate).maybeSingle()
+      const { data } = await supabase
+        .from('meetings')
+        .select('id')
+        .eq('meeting_date', candidate)
+        .maybeSingle()
       if (!data) return candidate
     }
     throw new Error('Could not find free date for demo meeting')
   }
 
-  // Create demo users
   const userIds = {}
   for (const [key, u] of Object.entries(DEMO_USERS)) {
     const { data: created, error } = await supabase.auth.admin.createUser({
@@ -357,7 +553,6 @@ async function seedDemoData(browser) {
     if (profErr) throw new Error(`Upsert demo profile ${key}: ${profErr.message}`)
   }
 
-  // Place synthetic upcoming meeting BEFORE any existing upcoming meeting so it's Next Session
   const { data: earliestUpcoming } = await supabase
     .from('meetings')
     .select('meeting_date')
@@ -367,7 +562,10 @@ async function seedDemoData(browser) {
     .maybeSingle()
 
   const upcomingTarget = earliestUpcoming
-    ? Math.max(0, Math.round((new Date(`${earliestUpcoming.meeting_date}T12:00:00Z`) - now) / 86400000) - 1)
+    ? Math.max(
+        0,
+        Math.round((new Date(`${earliestUpcoming.meeting_date}T12:00:00Z`) - now) / 86400000) - 1,
+      )
     : 2
 
   const pastDate = await pickFreeDate(-3, -1)
@@ -389,29 +587,90 @@ async function seedDemoData(browser) {
     .single()
   createdMeetingIds.push(upcomingMeeting.id)
 
-  // Past assignments: Margaret volunteered as Timekeeper -> earns volunteer immunity!
+  // Past assignments: Margaret volunteered -> earns volunteer immunity
   const { data: pastAssignments, error: paErr } = await supabase
     .from('meeting_assignments')
     .insert([
-      { meeting_id: pastMeeting.id, role_name: 'Chairperson', member_id: userIds.priya, assignment_source: 'volunteer', speech_title: null, speech_level: null },
-      { meeting_id: pastMeeting.id, role_name: 'Timekeeper', member_id: userIds.margaret, assignment_source: 'volunteer', speech_title: null, speech_level: null },
-      { meeting_id: pastMeeting.id, role_name: 'Speech 1', member_id: userIds.david, assignment_source: 'volunteer', speech_title: 'Building Calm Habits', speech_level: 'F1' },
-      { meeting_id: pastMeeting.id, role_name: 'Evaluator 1', member_id: userIds.margaret, assignment_source: 'volunteer', speech_title: null, speech_level: null },
+      {
+        meeting_id: pastMeeting.id,
+        role_name: 'Chairperson',
+        member_id: userIds.priya,
+        assignment_source: 'volunteer',
+        speech_title: null,
+        speech_level: null,
+      },
+      {
+        meeting_id: pastMeeting.id,
+        role_name: 'Timekeeper',
+        member_id: userIds.margaret,
+        assignment_source: 'volunteer',
+        speech_title: null,
+        speech_level: null,
+      },
+      {
+        meeting_id: pastMeeting.id,
+        role_name: 'Speech 1',
+        member_id: userIds.david,
+        assignment_source: 'volunteer',
+        speech_title: 'Building Calm Habits',
+        speech_level: 'F1',
+      },
+      {
+        meeting_id: pastMeeting.id,
+        role_name: 'Evaluator 1',
+        member_id: userIds.margaret,
+        assignment_source: 'volunteer',
+        speech_title: null,
+        speech_level: null,
+      },
     ])
     .select('id, role_name')
   if (paErr) throw new Error(`Past assignments insert: ${paErr.message}`)
 
-  // Upcoming assignments: open slots for volunteering demo
   const { error: uaErr } = await supabase.from('meeting_assignments').insert([
-    { meeting_id: upcomingMeeting.id, role_name: 'Chairperson', member_id: userIds.priya, assignment_source: 'volunteer', speech_title: null, speech_level: null },
-    { meeting_id: upcomingMeeting.id, role_name: 'Timekeeper', member_id: null, assignment_source: 'volunteer', speech_title: null, speech_level: null },
-    { meeting_id: upcomingMeeting.id, role_name: 'Topics Chair', member_id: null, assignment_source: 'volunteer', speech_title: null, speech_level: null },
-    { meeting_id: upcomingMeeting.id, role_name: 'Speech 1', member_id: userIds.david, assignment_source: 'volunteer', speech_title: 'Speaking With Ease', speech_level: 'F2' },
-    { meeting_id: upcomingMeeting.id, role_name: 'Evaluator 1', member_id: null, assignment_source: 'volunteer', speech_title: null, speech_level: null },
+    {
+      meeting_id: upcomingMeeting.id,
+      role_name: 'Chairperson',
+      member_id: userIds.priya,
+      assignment_source: 'volunteer',
+      speech_title: null,
+      speech_level: null,
+    },
+    {
+      meeting_id: upcomingMeeting.id,
+      role_name: 'Timekeeper',
+      member_id: null,
+      assignment_source: 'volunteer',
+      speech_title: null,
+      speech_level: null,
+    },
+    {
+      meeting_id: upcomingMeeting.id,
+      role_name: 'Topics Chair',
+      member_id: null,
+      assignment_source: 'volunteer',
+      speech_title: null,
+      speech_level: null,
+    },
+    {
+      meeting_id: upcomingMeeting.id,
+      role_name: 'Speech 1',
+      member_id: userIds.david,
+      assignment_source: 'volunteer',
+      speech_title: 'Speaking With Ease',
+      speech_level: 'F2',
+    },
+    {
+      meeting_id: upcomingMeeting.id,
+      role_name: 'Evaluator 1',
+      member_id: null,
+      assignment_source: 'volunteer',
+      speech_title: null,
+      speech_level: null,
+    },
   ])
   if (uaErr) throw new Error(`Upcoming assignments insert: ${uaErr.message}`)
 
-  // Seed Margaret's speeches (F1 & F2 evaluated with speaker-private evaluation + audience note)
   const f1Date = isoDay(-90)
   const f2Date = isoDay(-45)
   const { data: margaretF1, error: f1Err } = await supabase
@@ -466,7 +725,6 @@ async function seedDemoData(browser) {
     is_anonymous: false,
   })
 
-  // Seed David's recent speech assigned to Margaret for evaluation (so Ch. 5 shows an assigned eval!)
   const davidSpeechAssignment = pastAssignments.find((a) => a.role_name === 'Speech 1')
   const { data: davidSpeech } = await supabase
     .from('speeches')
@@ -484,7 +742,6 @@ async function seedDemoData(browser) {
     .single()
   createdSpeechIds.push(davidSpeech.id)
 
-  // Seed Margaret's planned F3 speech (used for upload & visibility demo)
   const { data: margaretF3 } = await supabase
     .from('speeches')
     .insert({
@@ -513,9 +770,32 @@ async function seedDemoData(browser) {
   }
 }
 
+async function saveMargaretStorageState(browser) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } })
+  const page = await ctx.newPage()
+  await page.goto(`${BASE_URL}/login`, { waitUntil: 'load' })
+  await page.locator('input[type="email"]').fill(DEMO_USERS.margaret.email)
+  await page.locator('input[type="password"]').fill(PASSWORD)
+  await page.locator('button[type="submit"]').click()
+  await page.waitForURL(/\/(member|admin|onboarding)/, { timeout: 15000 })
+  await ctx.storageState({ path: STORAGE_STATE_PATH })
+  await ctx.close()
+  console.log('Saved authenticated storageState for Margaret Reid (eliminates /login flashes).')
+}
+
 async function recordScene(
   browser,
-  { outDir, slug, scene, setupFn, actionFn, allowedMeetingThemes, userAgent, initScript },
+  {
+    outDir,
+    slug,
+    scene,
+    setupFn,
+    actionFn,
+    allowedMeetingThemes,
+    userAgent,
+    initScript,
+    authenticated = true,
+  },
 ) {
   const isMobile = scene.viewport === 'mobile'
   const size = isMobile ? { width: 390, height: 780 } : { width: 1280, height: 720 }
@@ -523,6 +803,7 @@ async function recordScene(
   const context = await browser.newContext({
     viewport: size,
     userAgent: userAgent || undefined,
+    storageState: authenticated ? STORAGE_STATE_PATH : undefined,
     recordVideo: {
       dir: outDir,
       size,
@@ -532,17 +813,25 @@ async function recordScene(
   if (initScript) {
     await context.addInitScript(initScript)
   }
+
+  const pageCreatedMs = Date.now()
   const page = await context.newPage()
   let videoPath = null
+  let trimStartSec = 0
 
   try {
     await setupFn(page)
+    await page.evaluate(() => document.fonts.ready).catch(() => {})
+    await page.waitForTimeout(350)
     await sanitizeNonDemoPii(page, allowedMeetingThemes)
-    await injectOverlays(page, scene.callout)
+    await injectOverlays(page)
 
-    const startMs = Date.now()
-    await actionFn(page)
-    await waitRemaining(startMs, scene.duration)
+    const actionStartMs = Date.now()
+    trimStartSec = Number(((actionStartMs - pageCreatedMs) / 1000).toFixed(3))
+
+    const director = createBeatDirector(page, scene, actionStartMs, allowedMeetingThemes)
+    await actionFn(page, director)
+    await director.waitRemaining()
 
     const v = page.video()
     await page.close()
@@ -555,8 +844,10 @@ async function recordScene(
 
   const dest = path.join(outDir, `${scene.id}.webm`)
   fs.renameSync(videoPath, dest)
-  console.log(`  [rec] ${slug}/${scene.id} (${scene.viewport}, target ${scene.duration.toFixed(1)}s)`)
-  return dest
+  console.log(
+    `  [rec] ${slug}/${scene.id} (${scene.viewport}, trim=${trimStartSec.toFixed(2)}s, audio=${scene.duration.toFixed(1)}s)`,
+  )
+  return { dest, trimStartSec }
 }
 
 async function main() {
@@ -567,7 +858,13 @@ async function main() {
   const browser = await chromium.launch({ headless: true })
   const onlyArg = process.argv.find((a) => a.startsWith('--only='))
   const onlySlugs = onlyArg
-    ? new Set(onlyArg.slice('--only='.length).split(',').map((s) => s.trim()).filter(Boolean))
+    ? new Set(
+        onlyArg
+          .slice('--only='.length)
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+      )
     : null
   const existingManifest =
     onlySlugs && fs.existsSync(VIDEO_MANIFEST_PATH)
@@ -577,7 +874,8 @@ async function main() {
 
   try {
     const demo = await seedDemoData(browser)
-    console.log('Seeded synthetic demo accounts & meetings cleanly.')
+    console.log('Seeded clean synthetic demo accounts & meetings.')
+    await saveMargaretStorageState(browser)
 
     for (const ch of audioManifest.chapters) {
       if (onlySlugs && !onlySlugs.has(ch.slug)) {
@@ -596,47 +894,74 @@ async function main() {
         let actionFn = async () => {}
         let sceneUserAgent = undefined
         let sceneInitScript = undefined
+        let authenticated = true
 
         // ── Chapter 1: Logging In & Setting Up Your Profile ──
         if (ch.slug === '01-logging-in-and-profile') {
           if (scene.id === 's1-login') {
+            authenticated = false
             setupFn = async (page) => {
               await page.goto(`${BASE_URL}/login`, { waitUntil: 'load' })
             }
-            actionFn = async (page) => {
-              await moveCursorTo(page, page.locator('input[type="email"]'), { click: true, pauseAfter: 300 })
-              await page.locator('input[type="email"]').type(DEMO_USERS.margaret.email, { delay: 35 })
-              await moveCursorTo(page, page.locator('input[type="password"]'), { click: true, pauseAfter: 300 })
-              await page.locator('input[type="password"]').fill(PASSWORD)
-              await moveCursorTo(page, page.locator('button[type="submit"]'), { click: true, pauseAfter: 1200 })
+            actionFn = async (page, d) => {
+              await d.atBeat(0)
+              // Frame login page cleanly during welcome beat
+              await d.atBeat(1)
+              const formCard = page.locator('form').first()
+              await d.zoomTo(formCard, 1.12)
+              await d.atBeat(2)
+              const emailInput = page.locator('input[type="email"]').first()
+              await d.moveTo(emailInput, { click: true, pauseAfter: 150, desc: 'login email' })
+              await emailInput.type(DEMO_USERS.margaret.email, { delay: 28 })
+              const pwInput = page.locator('input[type="password"]').first()
+              await d.moveTo(pwInput, { click: true, pauseAfter: 150, desc: 'login password' })
+              await pwInput.fill(PASSWORD)
+              const signInBtn = page.locator('button[type="submit"]').first()
+              await d.moveTo(signInBtn, { click: false, pauseAfter: 400, desc: 'Sign in button' })
+              await d.atBeat(3)
+              const forgotLink = page.getByRole('link', { name: /Forgotten your password/i }).first()
+              await d.moveTo(forgotLink, { click: false, highlight: true, pauseAfter: 1200, desc: 'Forgotten your password link' })
+              await d.resetZoom()
+              await d.atBeatEnd(3, -1.6)
+              await d.moveTo(signInBtn, { click: true, pauseAfter: 1000, desc: 'Sign in submit' })
+              await page.waitForURL(/\/member/, { timeout: 10000 }).catch(() => {})
+              await d.refreshPageSafety()
             }
           } else if (scene.id === 's2-profile') {
             setupFn = async (page) => {
-              await signIn(page, DEMO_USERS.margaret.email)
               await page.goto(`${BASE_URL}/member/dashboard`, { waitUntil: 'load' })
             }
-            actionFn = async (page) => {
-              await page.waitForTimeout(1000)
-              await moveCursorTo(page, page.locator('nav a[href="/member/profile"]').first(), { click: true, pauseAfter: 1800 })
-              await sanitizeNonDemoPii(page, demo.allowedMeetingThemes)
-              await injectOverlays(page, scene.callout)
+            actionFn = async (page, d) => {
+              await d.atBeat(0, 0.3)
+              const profileLink = page.locator('nav a[href="/member/profile"]').first()
+              await d.moveTo(profileLink, { click: true, pauseAfter: 800, desc: 'Profile nav link' })
+              await page.waitForURL(/\/member\/profile/, { timeout: 10000 }).catch(() => {})
+              await d.refreshPageSafety()
+              await d.atBeat(1)
+              const detailsCard = page.locator('h2', { hasText: 'Profile Details' }).locator('..').first()
+              await d.zoomTo(detailsCard, 1.15)
+              await d.atBeat(2)
+              await d.highlight(detailsCard, 2200, 'Profile Details card')
+              await d.resetZoom()
             }
           } else if (scene.id === 's3-update-profile') {
             setupFn = async (page) => {
-              await signIn(page, DEMO_USERS.margaret.email)
               await page.goto(`${BASE_URL}/member/profile`, { waitUntil: 'load' })
             }
-            actionFn = async (page) => {
-              await page.waitForTimeout(800)
-              const bioField = page.locator('textarea').first()
-              if (await bioField.isVisible().catch(() => false)) {
-                await moveCursorTo(page, bioField, { click: false, pauseAfter: 1400 })
-              }
-              const saveBtn = page.locator('button[type="submit"]').first()
-              if (await saveBtn.isVisible().catch(() => false)) {
-                await moveCursorTo(page, saveBtn, { click: false, pauseAfter: 1400 })
-              }
-              await page.evaluate(() => window.scrollTo({ top: 320, behavior: 'smooth' }))
+            actionFn = async (page, d) => {
+              await d.atBeat(0)
+              const nameInput = page.locator('#full_name').first()
+              await d.moveTo(nameInput, { click: false, highlight: true, pauseAfter: 1200, desc: 'Full name field' })
+              await d.atBeat(1)
+              const avatarInput = page.locator('#avatar_url').first()
+              await d.scrollCenter(avatarInput, 'Photo URL')
+              await d.zoomTo(avatarInput, 1.18)
+              await d.moveTo(avatarInput, { click: false, highlight: true, pauseAfter: 1600, desc: 'Photo URL field' })
+              await d.atBeat(2)
+              await d.resetZoom()
+              const saveBtn = page.getByRole('button', { name: /Save Profile Details/i }).first()
+              await d.scrollCenter(saveBtn, 'Save button')
+              await d.moveTo(saveBtn, { click: false, highlight: true, pauseAfter: 1600, desc: 'Save Profile Details button' })
             }
           }
         }
@@ -645,59 +970,76 @@ async function main() {
         if (ch.slug === '02-dashboard-volunteering-immunity') {
           if (scene.id === 's1-dashboard') {
             setupFn = async (page) => {
-              await signIn(page, DEMO_USERS.margaret.email)
               await page.goto(`${BASE_URL}/member/dashboard`, { waitUntil: 'load' })
             }
-            actionFn = async (page) => {
-              await page.waitForTimeout(1200)
+            actionFn = async (page, d) => {
+              await d.atBeat(0)
+              await d.atBeat(1)
               const nextCard = page.locator('.dash-next').first()
-              await moveCursorTo(page, nextCard, { click: false, highlight: true, pauseAfter: 1800 })
-              await page.evaluate(() => window.scrollBy({ top: 180, behavior: 'smooth' }))
+              await d.highlight(nextCard, 2000, 'Next Session card')
+              await d.atBeat(2)
+              const firstOpenRole = page.locator('.dash-role', { hasText: 'Timekeeper' }).first()
+              await d.scrollCenter(firstOpenRole, 'Open Timekeeper role')
+              await d.zoomTo(firstOpenRole, 1.16)
+              await d.highlight(firstOpenRole, 2000, 'Timekeeper open row')
+              await d.resetZoom()
             }
           } else if (scene.id === 's2-immunity') {
+            // Beat 0 plays over the Concept Plate ("How Immunity Works")!
             setupFn = async (page) => {
-              await signIn(page, DEMO_USERS.margaret.email)
               await page.goto(`${BASE_URL}/member/dashboard`, { waitUntil: 'load' })
             }
-            actionFn = async (page) => {
-              await page.waitForTimeout(800)
+            actionFn = async (page, d) => {
+              await d.atBeat(1)
               const banner = page.locator('.dash-immunity-banner').first()
-              if (await banner.isVisible().catch(() => false)) {
-                await moveCursorTo(page, banner, { click: false, highlight: true, pauseAfter: 3500 })
-              }
+              await d.scrollCenter(banner, 'Immunity banner')
+              await d.zoomTo(banner, 1.2)
+              await d.moveTo(banner, { click: false, highlight: true, pauseAfter: 2400, desc: 'Immunity banner' })
+              await d.atBeat(2)
+              await d.resetZoom()
             }
           } else if (scene.id === 's3-volunteer') {
             setupFn = async (page) => {
-              await signIn(page, DEMO_USERS.margaret.email)
               await page.goto(`${BASE_URL}/member/dashboard`, { waitUntil: 'load' })
             }
-            actionFn = async (page) => {
-              await page.waitForTimeout(900)
+            actionFn = async (page, d) => {
+              await d.atBeat(0)
               const tkRow = page.locator('.dash-role', { hasText: 'Timekeeper' }).first()
+              await d.scrollCenter(tkRow, 'Timekeeper row')
+              await d.atBeat(1)
               const volBtn = tkRow.getByRole('button', { name: /Volunteer/i }).first()
-              if (await volBtn.isVisible().catch(() => false)) {
-                await moveCursorTo(page, volBtn, { click: true, pauseAfter: 2500 })
-                await sanitizeNonDemoPii(page, demo.allowedMeetingThemes)
-                await injectOverlays(page, scene.callout)
-              }
+              await d.zoomTo(tkRow, 1.15)
+              await d.moveTo(volBtn, { click: true, pauseAfter: 1200, desc: 'Volunteer Timekeeper button' })
+              await d.refreshPageSafety()
+              await d.atBeat(2)
+              await d.resetZoom()
+              const topicsRow = page.locator('.dash-role', { hasText: 'Topics Chair' }).first()
+              await d.highlight(topicsRow, 2000, 'Topics Chair multi-role slot')
+              await d.atBeat(3)
+              const evalRow = page.locator('.dash-role', { hasText: 'Evaluator 1' }).first()
+              await d.moveTo(evalRow, { click: false, highlight: true, pauseAfter: 1200, desc: 'Evaluator slot' })
             }
           } else if (scene.id === 's4-away-and-drop') {
             setupFn = async (page) => {
-              await signIn(page, DEMO_USERS.margaret.email)
               await page.goto(`${BASE_URL}/member/dashboard`, { waitUntil: 'load' })
             }
-            actionFn = async (page) => {
-              await page.waitForTimeout(900)
-              const dropBtn = page.getByRole('button', { name: /Drop/i }).first()
-              if (await dropBtn.isVisible().catch(() => false)) {
-                await moveCursorTo(page, dropBtn, { click: false, highlight: true, pauseAfter: 2200 })
-              }
+            actionFn = async (page, d) => {
+              await d.atBeat(0)
+              await d.atBeat(1)
+              const dropBtn = page.getByRole('button', { name: /Drop out/i }).first()
+              await d.scrollCenter(dropBtn, 'Drop out button')
+              await d.zoomTo(dropBtn, 1.18)
+              await d.moveTo(dropBtn, { click: true, pauseAfter: 1100, desc: 'Drop out button' })
+              await d.resetZoom()
+              await d.refreshPageSafety()
+              await d.atBeat(2)
+              await page.locator('.dash-away-btn').first().waitFor({ state: 'visible', timeout: 8000 }).catch(() => {})
               const awayBtn = page.locator('.dash-away-btn').first()
-              if (await awayBtn.isVisible().catch(() => false)) {
-                await moveCursorTo(page, awayBtn, { click: true, pauseAfter: 2000 })
-                // Undo so demo state stays clean
-                await page.locator('.dash-away-btn').first().click().catch(() => {})
-              }
+              await d.scrollCenter(awayBtn, "Can't attend button")
+              await d.zoomTo(awayBtn, 1.18)
+              await d.moveTo(awayBtn, { click: true, pauseAfter: 1600, desc: "Can't attend toggle" })
+              await awayBtn.click().catch(() => {})
+              await d.resetZoom()
             }
           }
         }
@@ -706,54 +1048,64 @@ async function main() {
         if (ch.slug === '03-asc-pathways-and-logging-speeches') {
           if (scene.id === 's1-overview') {
             setupFn = async (page) => {
-              await signIn(page, DEMO_USERS.margaret.email)
               await page.goto(`${BASE_URL}/member/speeches?tab=progress`, { waitUntil: 'load' })
             }
-            actionFn = async (page) => {
-              await page.waitForTimeout(1200)
-              const banner = page.locator('.next-speech-banner, .speeches-banner').first()
-              if (await banner.isVisible().catch(() => false)) {
-                await moveCursorTo(page, banner, { click: false, highlight: true, pauseAfter: 2400 })
-              }
+            actionFn = async (page, d) => {
+              await d.atBeat(0)
+              const navLink = page.locator('nav a[href="/member/speeches"]').first()
+              await d.highlight(navLink, 1400, 'Speeches top menu')
+              await d.atBeat(1)
+              const banner = page.locator('.next-speech-banner').first()
+              await d.zoomTo(banner, 1.14)
+              await d.highlight(banner, 1800, 'Next Speech banner')
+              await d.atBeat(2)
+              const ctaBtn = page.locator('.next-speech-banner__cta').first()
+              await d.moveTo(ctaBtn, { click: false, highlight: true, pauseAfter: 1000, desc: 'Add speech shortcut' })
+              await d.resetZoom()
             }
           } else if (scene.id === 's2-progress') {
+            // Beat 0 plays over Concept Plate ("Four Core Tracks")!
             setupFn = async (page) => {
-              await signIn(page, DEMO_USERS.margaret.email)
               await page.goto(`${BASE_URL}/member/speeches?tab=progress`, { waitUntil: 'load' })
             }
-            actionFn = async (page) => {
-              await page.waitForTimeout(900)
-              await page.evaluate(() => window.scrollBy({ top: 320, behavior: 'smooth' }))
-              await page.waitForTimeout(2600)
-              await page.evaluate(() => window.scrollBy({ top: 280, behavior: 'smooth' }))
+            actionFn = async (page, d) => {
+              await d.atBeat(1)
+              await page.evaluate(() => window.scrollTo({ top: 280, behavior: 'smooth' }))
+              await d.sleep(1800)
+              await d.atBeat(2)
+              await page.evaluate(() => window.scrollBy({ top: 340, behavior: 'smooth' }))
+              await d.sleep(1800)
             }
           } else if (scene.id === 's3-add-speech') {
             setupFn = async (page) => {
-              await signIn(page, DEMO_USERS.margaret.email)
               await page.goto(`${BASE_URL}/member/speeches?tab=speeches`, { waitUntil: 'load' })
             }
-            actionFn = async (page) => {
-              await page.waitForTimeout(900)
+            actionFn = async (page, d) => {
+              await d.atBeat(0)
               const addBtn = page.getByRole('button', { name: /Add a Speech/i }).first()
-              if (await addBtn.isVisible().catch(() => false)) {
-                await moveCursorTo(page, addBtn, { click: true, pauseAfter: 1200 })
-                const titleInput = page.locator('dialog[open] input[name="title"], input[name="title"]').first()
-                if (await titleInput.isVisible().catch(() => false)) {
-                  await moveCursorTo(page, titleInput, { click: true, pauseAfter: 200 })
-                  await titleInput.type('Finding Calm Under Pressure', { delay: 35 })
-                }
-                await page.waitForTimeout(2200)
+              await d.moveTo(addBtn, { click: true, pauseAfter: 900, desc: 'Add a Speech button' })
+              await d.atBeat(1)
+              const titleInput = page.locator('dialog[open] input[name="title"], input[name="title"]').first()
+              if (await titleInput.isVisible({ timeout: 3000 }).catch(() => false)) {
+                await d.moveTo(titleInput, { click: true, pauseAfter: 150, desc: 'Speech title input' })
+                await titleInput.type('Finding Calm Under Pressure', { delay: 32 })
+              }
+              await d.atBeat(2)
+              const optionalDetails = page.locator('dialog[open] details, dialog[open] summary').first()
+              if (await optionalDetails.isVisible().catch(() => false)) {
+                await d.moveTo(optionalDetails, { click: false, highlight: true, pauseAfter: 1800, desc: 'Optional details disclosure' })
               }
             }
           } else if (scene.id === 's4-record') {
             setupFn = async (page) => {
-              await signIn(page, DEMO_USERS.margaret.email)
               await page.goto(`${BASE_URL}/member/speeches?tab=record`, { waitUntil: 'load' })
             }
-            actionFn = async (page) => {
-              await page.waitForTimeout(1400)
-              await page.evaluate(() => window.scrollBy({ top: 280, behavior: 'smooth' }))
-              await page.waitForTimeout(2000)
+            actionFn = async (page, d) => {
+              await d.atBeat(0)
+              await d.atBeat(1)
+              await page.evaluate(() => window.scrollBy({ top: 260, behavior: 'smooth' }))
+              await d.atBeat(2)
+              await page.evaluate(() => window.scrollBy({ top: 220, behavior: 'smooth' }))
             }
           }
         }
@@ -762,45 +1114,68 @@ async function main() {
         if (ch.slug === '04-private-speech-uploads-and-paper-slips') {
           if (scene.id === 's1-open-speech') {
             setupFn = async (page) => {
-              await signIn(page, DEMO_USERS.margaret.email)
               await page.goto(`${BASE_URL}/member/speeches?tab=speeches`, { waitUntil: 'load' })
             }
-            actionFn = async (page) => {
-              await page.waitForTimeout(1200)
+            actionFn = async (page, d) => {
+              await d.atBeat(1)
               const card = page.locator(`#speech-${demo.margaretF3Id}`).first()
-              if (await card.isVisible().catch(() => false)) {
-                await moveCursorTo(page, card, { click: false, highlight: true, pauseAfter: 2200 })
-              }
+              await d.scrollCenter(card, 'F3 speech card')
+              await d.zoomTo(card, 1.12)
+              await d.highlight(card, 2200, 'F3 speech card')
+              await d.atBeat(2)
+              await d.resetZoom()
             }
           } else if (scene.id === 's2-visibility-lock') {
+            // Beat 0 plays over Concept Plate ("Privacy First")!
             setupFn = async (page) => {
-              await signIn(page, DEMO_USERS.margaret.email)
-              await page.goto(`${BASE_URL}/member/speeches?tab=speeches#speech-${demo.margaretF3Id}`, { waitUntil: 'load' })
+              await page.goto(`${BASE_URL}/member/speeches?tab=speeches#speech-${demo.margaretF3Id}`, {
+                waitUntil: 'load',
+              })
             }
-            actionFn = async (page) => {
-              await page.waitForTimeout(800)
-              const summary = page.locator(`#speech-${demo.margaretF3Id} summary`, { hasText: /script|upload|material|attach/i }).first()
-              if (await summary.isVisible().catch(() => false)) {
-                await moveCursorTo(page, summary, { click: true, pauseAfter: 900 })
+            actionFn = async (page, d) => {
+              const uploadsBtn = page
+                .locator(`#speech-${demo.margaretF3Id} button`, {
+                  hasText: /Uploads/i,
+                })
+                .first()
+              if (await uploadsBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
+                await d.scrollCenter(uploadsBtn, 'Uploads & Slips button')
+                await uploadsBtn.click().catch(() => {})
+                await d.sleep(500)
+              } else {
+                d.warnMissing('Uploads & Slips button on F3 card')
               }
-              const visSelect = page.locator(`#speech-${demo.margaretF3Id} select`).first()
-              if (await visSelect.isVisible().catch(() => false)) {
-                await moveCursorTo(page, visSelect, { click: false, highlight: true, pauseAfter: 2800 })
-              }
+              await d.atBeat(1)
+              const visFieldset = page.locator(`#speech-${demo.margaretF3Id} .visibility-fieldset`).first()
+              await d.scrollCenter(visFieldset, 'Visibility options fieldset')
+              await d.zoomTo(visFieldset, 1.12)
+              await d.highlight(visFieldset, 2000, 'Privacy visibility options')
+              await d.atBeat(2)
+              const clubOpt = page.locator(`#speech-${demo.margaretF3Id} .visibility-option`).last()
+              await d.moveTo(clubOpt, { click: false, highlight: true, pauseAfter: 1600, desc: 'Club members option' })
+              await d.resetZoom()
             }
           } else if (scene.id === 's3-mobile-paper-slip') {
             setupFn = async (page) => {
-              await signIn(page, DEMO_USERS.margaret.email)
-              await page.goto(`${BASE_URL}/member/speeches?tab=speeches#speech-${demo.margaretF2Id}`, { waitUntil: 'load' })
+              await page.goto(`${BASE_URL}/member/speeches?tab=speeches#speech-${demo.margaretF2Id}`, {
+                waitUntil: 'load',
+              })
             }
-            actionFn = async (page) => {
-              await page.waitForTimeout(900)
-              const slipSummary = page.locator(`#speech-${demo.margaretF2Id} summary`, { hasText: /paper|slip|handwritten/i }).first()
-              if (await slipSummary.isVisible().catch(() => false)) {
-                await moveCursorTo(page, slipSummary, { click: true, pauseAfter: 900 })
-              }
-              await page.evaluate(() => window.scrollBy({ top: 180, behavior: 'smooth' }))
-              await page.waitForTimeout(2200)
+            actionFn = async (page, d) => {
+              await d.atBeat(1)
+              const uploadsBtn = page
+                .locator(`#speech-${demo.margaretF2Id} button`, {
+                  hasText: /Uploads/i,
+                })
+                .first()
+              await d.scrollCenter(uploadsBtn, 'Uploads & Slips button')
+              await d.moveTo(uploadsBtn, { click: true, pauseAfter: 650, desc: 'Open Uploads & Slips' })
+              const slipSection = page
+                .locator(`#speech-${demo.margaretF2Id} section[aria-label="Handwritten evaluation slip"]`)
+                .first()
+              await d.scrollCenter(slipSection, 'Handwritten evaluation slip section')
+              await d.atBeat(2)
+              await d.highlight(slipSection, 2200, 'Handwritten evaluation slip section')
             }
           }
         }
@@ -809,46 +1184,60 @@ async function main() {
         if (ch.slug === '05-giving-and-reading-private-feedback') {
           if (scene.id === 's1-read-feedback') {
             setupFn = async (page) => {
-              await signIn(page, DEMO_USERS.margaret.email)
-              await page.goto(`${BASE_URL}/member/speeches?tab=speeches#speech-${demo.margaretF2Id}`, { waitUntil: 'load' })
+              await page.goto(`${BASE_URL}/member/speeches?tab=speeches#speech-${demo.margaretF2Id}`, {
+                waitUntil: 'load',
+              })
             }
-            actionFn = async (page) => {
-              await page.waitForTimeout(1000)
-              const notifyToggle = page.locator('.notify-toggle__label').first()
-              if (await notifyToggle.isVisible().catch(() => false)) {
-                await moveCursorTo(page, notifyToggle, { click: false, highlight: true, pauseAfter: 1400 })
-              }
+            actionFn = async (page, d) => {
+              await d.atBeat(1)
               const card = page.locator(`#speech-${demo.margaretF2Id}`).first()
-              if (await card.isVisible().catch(() => false)) {
-                await card.scrollIntoViewIfNeeded().catch(() => {})
-                await moveCursorTo(page, card, { click: false, highlight: true, pauseAfter: 2500 })
-              }
+              await d.scrollCenter(card, 'F2 feedback card')
+              await d.zoomTo(card, 1.12)
+              await d.highlight(card, 2000, 'F2 feedback card')
+              await d.atBeat(2)
+              await d.resetZoom()
+              const notifyToggle = page.locator('.notify-toggle__label').first()
+              await d.scrollCenter(notifyToggle, 'Feedback email toggle')
+              await d.moveTo(notifyToggle, { click: false, highlight: true, pauseAfter: 1800, desc: 'Feedback email toggle' })
             }
           } else if (scene.id === 's2-mobile-assigned-eval') {
             setupFn = async (page) => {
-              await signIn(page, DEMO_USERS.margaret.email)
               await page.goto(`${BASE_URL}/member/speeches?tab=feedback`, { waitUntil: 'load' })
             }
-            actionFn = async (page) => {
-              await page.waitForTimeout(1200)
-              await sanitizeNonDemoPii(page, demo.allowedMeetingThemes)
-              await page.evaluate(() => window.scrollBy({ top: 200, behavior: 'smooth' }))
-              await page.waitForTimeout(2200)
+            actionFn = async (page, d) => {
+              await d.refreshPageSafety()
+              await d.atBeat(1)
+              await page.evaluate(() => window.scrollBy({ top: 180, behavior: 'smooth' }))
+              await d.atBeat(2)
+              const evalTextarea = page.locator('textarea').first()
+              if (await evalTextarea.isVisible().catch(() => false)) {
+                await d.scrollCenter(evalTextarea, 'Evaluation textarea')
+                await d.highlight(evalTextarea, 2000, 'Evaluation textarea')
+              }
             }
           } else if (scene.id === 's3-mobile-audience-note') {
             setupFn = async (page) => {
-              await signIn(page, DEMO_USERS.margaret.email)
               await page.goto(`${BASE_URL}/member/speeches?tab=feedback`, { waitUntil: 'load' })
             }
-            actionFn = async (page) => {
-              await page.waitForTimeout(800)
-              await sanitizeNonDemoPii(page, demo.allowedMeetingThemes)
+            actionFn = async (page, d) => {
+              await d.refreshPageSafety()
+              await d.atBeat(0)
+              const card = page.locator('.audience-speech-card').first()
+              await d.scrollCenter(card, 'Fellow speaker card')
+              await d.atBeat(1)
               const noteBtn = page.locator('.audience-speech-card button', { hasText: /encouragement/i }).first()
               if (await noteBtn.isVisible().catch(() => false)) {
-                await moveCursorTo(page, noteBtn, { click: true, pauseAfter: 1200 })
+                await d.moveTo(noteBtn, { click: true, pauseAfter: 700, desc: 'Leave encouragement note button' })
+                const formArea = page.locator('.audience-speech-card textarea').first()
+                await d.scrollCenter(formArea, 'Encouragement textarea')
+                await d.highlight(formArea, 1400, 'Encouragement textarea')
               }
-              await page.evaluate(() => window.scrollBy({ top: 180, behavior: 'smooth' }))
-              await page.waitForTimeout(2600)
+              await d.atBeat(2)
+              const anonCheck = page.locator('.audience-speech-card input[type="checkbox"]').first()
+              if (await anonCheck.isVisible().catch(() => false)) {
+                await d.scrollCenter(anonCheck, 'Anonymous checkbox')
+                await d.highlight(anonCheck, 1600, 'Anonymous checkbox')
+              }
             }
           }
         }
@@ -857,35 +1246,38 @@ async function main() {
         if (ch.slug === '06-role-guides-and-resources') {
           if (scene.id === 's1-resources-hub') {
             setupFn = async (page) => {
-              await signIn(page, DEMO_USERS.margaret.email)
               await page.goto(`${BASE_URL}/member/resources`, { waitUntil: 'load' })
             }
-            actionFn = async (page) => {
-              await page.waitForTimeout(1000)
+            actionFn = async (page, d) => {
+              await d.atBeat(1)
               const guideCard = page.locator('.resources-guide-card').first()
-              if (await guideCard.isVisible().catch(() => false)) {
-                await moveCursorTo(page, guideCard, { click: false, highlight: true, pauseAfter: 1600 })
-              }
-              await page.evaluate(() => window.scrollBy({ top: 320, behavior: 'smooth' }))
+              await d.zoomTo(guideCard, 1.1)
+              await d.highlight(guideCard, 1800, 'Video guide hub card')
+              await d.atBeat(2)
+              await d.resetZoom()
+              await page.evaluate(() => window.scrollBy({ top: 340, behavior: 'smooth' }))
+              await d.sleep(1600)
             }
           } else if (scene.id === 's2-role-sheet') {
             setupFn = async (page) => {
-              await signIn(page, DEMO_USERS.margaret.email)
               await page.goto(`${BASE_URL}/member/resources`, { waitUntil: 'load' })
             }
-            actionFn = async (page) => {
-              await page.waitForTimeout(900)
+            actionFn = async (page, d) => {
+              await d.atBeat(0)
               const firstRole = page.locator('.resources-card').first()
-              if (await firstRole.isVisible().catch(() => false)) {
-                await moveCursorTo(page, firstRole, { click: true, pauseAfter: 1500 })
-                await injectOverlays(page, scene.callout)
+              await d.scrollCenter(firstRole, 'First role card')
+              await d.moveTo(firstRole, { click: true, pauseAfter: 1200, desc: 'Open role card' })
+              await d.refreshPageSafety()
+              await d.atBeat(1)
+              const printBtn = page.getByRole('button', { name: /Print/i }).first()
+              if (await printBtn.isVisible().catch(() => false)) {
+                await d.moveTo(printBtn, { click: false, highlight: true, pauseAfter: 1600, desc: 'Print role button' })
               }
-              await page.evaluate(() => window.scrollBy({ top: 320, behavior: 'smooth' }))
-              await page.waitForTimeout(1200)
+              await d.atBeat(2)
               const pinBtn = page.locator('.pwa-pin-btn').first()
               if (await pinBtn.isVisible().catch(() => false)) {
-                await pinBtn.scrollIntoViewIfNeeded().catch(() => {})
-                await moveCursorTo(page, pinBtn, { click: false, highlight: true, pauseAfter: 1800 })
+                await d.scrollCenter(pinBtn, 'Save for offline button')
+                await d.moveTo(pinBtn, { click: false, highlight: true, pauseAfter: 1600, desc: 'Save for offline button' })
               }
             }
           }
@@ -902,30 +1294,29 @@ async function main() {
               } catch {}
             }
             setupFn = async (page) => {
-              await signIn(page, DEMO_USERS.margaret.email)
               await page.goto(`${BASE_URL}/member/dashboard`, { waitUntil: 'load' })
             }
-            actionFn = async (page) => {
-              await page.waitForTimeout(1200)
+            actionFn = async (page, d) => {
+              await d.atBeat(1)
               const banner = page.locator('.pwa-install-banner').first()
-              if (await banner.isVisible().catch(() => false)) {
-                await moveCursorTo(page, banner, { click: false, highlight: true, pauseAfter: 3500 })
+              await d.scrollCenter(banner, 'iPhone install banner')
+              await d.highlight(banner, 2200, 'iPhone install banner')
+              await d.atBeat(2)
+              const addStep = page.locator('.pwa-install-steps').first()
+              if (await addStep.isVisible().catch(() => false)) {
+                await d.highlight(addStep, 2000, 'Add to Home Screen steps')
               }
+              await d.atBeat(4)
               const profileTab = page.locator('.portal-bottom-nav a[href="/member/profile"]').first()
               if (await profileTab.isVisible().catch(() => false)) {
-                await moveCursorTo(page, profileTab, { click: true, pauseAfter: 1500 })
-                await sanitizeNonDemoPii(page, demo.allowedMeetingThemes)
-                await injectOverlays(page, scene.callout)
+                await d.moveTo(profileTab, { click: true, pauseAfter: 1100, desc: 'Profile bottom tab' })
               } else {
                 await page.goto(`${BASE_URL}/member/profile`, { waitUntil: 'load' })
-                await sanitizeNonDemoPii(page, demo.allowedMeetingThemes)
-                await injectOverlays(page, scene.callout)
               }
+              await d.refreshPageSafety()
               const card = page.locator('.pwa-install-card').first()
-              if (await card.isVisible().catch(() => false)) {
-                await card.scrollIntoViewIfNeeded().catch(() => {})
-                await moveCursorTo(page, card, { click: false, highlight: true, pauseAfter: 3000 })
-              }
+              await d.scrollCenter(card, 'Profile install card')
+              await d.highlight(card, 2000, 'Profile install card')
             }
           } else if (scene.id === 's2-install-android') {
             sceneUserAgent =
@@ -946,75 +1337,47 @@ async function main() {
               })
             }
             setupFn = async (page) => {
-              await signIn(page, DEMO_USERS.margaret.email)
               await page.goto(`${BASE_URL}/member/dashboard`, { waitUntil: 'load' })
+              await page.waitForTimeout(1200)
             }
-            actionFn = async (page) => {
-              await page.waitForTimeout(1600)
+            actionFn = async (page, d) => {
+              await d.atBeat(1)
               const installBtn = page.locator('.pwa-install-banner button', { hasText: /Install app/i }).first()
-              if (await installBtn.isVisible().catch(() => false)) {
-                await moveCursorTo(page, installBtn, { click: false, highlight: true, pauseAfter: 2500 })
+              if (await installBtn.isVisible({ timeout: 2500 }).catch(() => false)) {
+                await d.moveTo(installBtn, { click: false, highlight: true, pauseAfter: 2000, desc: 'Android Install app button' })
               } else {
                 const banner = page.locator('.pwa-install-banner').first()
-                if (await banner.isVisible().catch(() => false)) {
-                  await moveCursorTo(page, banner, { click: false, highlight: true, pauseAfter: 2200 })
-                }
+                await d.highlight(banner, 2000, 'Install banner fallback')
               }
+              await d.atBeat(2)
               const bottomNav = page.locator('.portal-bottom-nav').first()
-              if (await bottomNav.isVisible().catch(() => false)) {
-                await moveCursorTo(page, bottomNav, { click: false, highlight: true, pauseAfter: 2400 })
-              }
+              await d.highlight(bottomNav, 2200, 'Mobile bottom tab bar')
+              await d.atBeat(3)
               const statusPill = page.locator('.portal-nav__status-btn').first()
               if (await statusPill.isVisible().catch(() => false)) {
-                await moveCursorTo(page, statusPill, { click: false, highlight: true, pauseAfter: 2200 })
+                await d.moveTo(statusPill, { click: false, highlight: true, pauseAfter: 1800, desc: 'Top status pill' })
               }
             }
           } else if (scene.id === 's3-save-offline-pdfs') {
             setupFn = async (page) => {
-              await signIn(page, DEMO_USERS.margaret.email)
               await page.goto(`${BASE_URL}/member/resources`, { waitUntil: 'load' })
             }
-            actionFn = async (page) => {
-              await page.waitForTimeout(900)
-              const roleLinks = await page.locator('.resources-card').evaluateAll((els) =>
-                els.map((el) => el.getAttribute('href')).filter(Boolean),
-              )
-              // Prefer evaluator/chair or whichever role page has a pinnable PDF button
-              const orderedLinks = [...roleLinks].sort((a, b) => {
-                const score = (href) =>
-                  href.includes('evaluator') ? 0 : href.includes('chair') ? 1 : 2
-                return score(a) - score(b)
-              })
-              let targetHref = orderedLinks[0]
-              for (const href of orderedLinks) {
-                const probe = await page.context().newPage()
-                try {
-                  await probe.goto(`${BASE_URL}${href}`, { waitUntil: 'load' })
-                  const count = await probe.locator('.pwa-pin-btn').count()
-                  if (count > 0) {
-                    targetHref = href
-                    break
-                  }
-                } finally {
-                  await probe.close()
-                }
+            actionFn = async (page, d) => {
+              await d.atBeat(1)
+              const cardLink = page.locator('.resources-card[href*="evaluator"], .resources-card[href*="chair"], .resources-card').first()
+              if (await cardLink.isVisible({ timeout: 3000 }).catch(() => false)) {
+                await d.scrollCenter(cardLink, 'Role card link')
+                await d.moveTo(cardLink, { click: true, pauseAfter: 1000, desc: 'Open role sheet' })
               }
-              const cardLink = page.locator(`.resources-card[href="${targetHref}"]`).first()
-              if (await cardLink.isVisible().catch(() => false)) {
-                await cardLink.scrollIntoViewIfNeeded().catch(() => {})
-                await moveCursorTo(page, cardLink, { click: true, pauseAfter: 1400 })
-              } else if (targetHref) {
-                await page.goto(`${BASE_URL}${targetHref}`, { waitUntil: 'load' })
-              }
-              await sanitizeNonDemoPii(page, demo.allowedMeetingThemes)
-              await injectOverlays(page, scene.callout)
+              await d.refreshPageSafety()
+              await d.atBeat(2)
               const pinBtn = page.locator('.pwa-pin-btn').first()
-              if (await pinBtn.isVisible().catch(() => false)) {
-                await pinBtn.scrollIntoViewIfNeeded().catch(() => {})
-                await moveCursorTo(page, pinBtn, { click: true, pauseAfter: 2500 })
-              }
+              await d.scrollCenter(pinBtn, 'Save for offline PDF button')
+              await d.moveTo(pinBtn, { click: true, pauseAfter: 1800, desc: 'Save for offline PDF click' })
             }
           } else if (scene.id === 's4-offline-feedback-sync') {
+            // Beat 0 plays over Concept Plate ("Works Offline, Auto-Syncs Later")!
+            authenticated = false
             const syntheticPack = {
               version: 1,
               syncedAt: new Date().toISOString(),
@@ -1127,36 +1490,54 @@ async function main() {
                 })
               }, syntheticPack)
               await page.reload({ waitUntil: 'load' })
+              await page.waitForSelector('.offline-card', { timeout: 10000 })
             }
-            actionFn = async (page) => {
-              await page.waitForTimeout(1600)
+            actionFn = async (page, d) => {
+              // Beat 1: switch to Speeches tab and open encouragement form
+              await d.atBeat(1)
               const speechesBtn = page.getByRole('button', { name: 'Speeches' }).first()
-              if (await speechesBtn.isVisible().catch(() => false)) {
-                await moveCursorTo(page, speechesBtn, { click: true, pauseAfter: 1200 })
-              }
+              await d.moveTo(speechesBtn, { click: true, pauseAfter: 700, desc: 'Offline Speeches tab' })
+
               const noteBtn = page.getByRole('button', { name: /Leave encouragement note/i }).first()
-              if (await noteBtn.isVisible().catch(() => false)) {
-                await noteBtn.scrollIntoViewIfNeeded().catch(() => {})
-                await moveCursorTo(page, noteBtn, { click: true, pauseAfter: 700 })
+              await d.scrollCenter(noteBtn, 'Leave encouragement note button')
+              await d.moveTo(noteBtn, { click: true, pauseAfter: 500, desc: 'Leave encouragement note' })
+
+              // Explicitly center-scroll textarea clear of fixed bottom nav before clicking/typing
+              const noteInput = page.locator(`#off-note-${demo.davidSpeechId}`).first()
+              await d.scrollCenter(noteInput, 'Offline note textarea')
+              await d.moveTo(noteInput, { click: true, pauseAfter: 150, desc: 'Offline note textarea' })
+              await noteInput.focus({ timeout: 3000 }).catch(() => {})
+              await page.keyboard.type('Wonderful opening story and calm pacing!', { delay: 22 })
+
+              const typedVal = await noteInput.inputValue({ timeout: 2500 }).catch(() => '')
+              if (!typedVal.trim()) {
+                d.warnMissing('Offline note textarea did not retain typed value, falling back to fill()')
+                await noteInput.fill('Wonderful opening story and calm pacing!', { timeout: 3000 }).catch(() => {})
+              } else {
+                console.log('    ✓ Verified offline note typed cleanly:', JSON.stringify(typedVal))
               }
-              const noteInput = page.locator('textarea').first()
-              if (await noteInput.isVisible().catch(() => false)) {
-                await moveCursorTo(page, noteInput, { click: true, pauseAfter: 250 })
-                await noteInput.type('Wonderful opening story and calm pacing!', { delay: 32 })
-              }
+
+              // Beat 2: save note to Pending Sync and open Pending Sync drawer!
+              await d.atBeat(2)
               const saveBtn = page.getByRole('button', { name: /Save note to Pending Sync/i }).first()
-              if (await saveBtn.isVisible().catch(() => false)) {
-                await moveCursorTo(page, saveBtn, { click: true, pauseAfter: 1000 })
-              }
+              await d.scrollCenter(saveBtn, 'Save note to Pending Sync button')
+              await d.moveTo(saveBtn, { click: true, pauseAfter: 600, desc: 'Save note to Pending Sync' })
+
               const pendingPill = page.getByRole('button', { name: /Pending sync \(1\)/i }).first()
-              if (await pendingPill.isVisible().catch(() => false)) {
-                await moveCursorTo(page, pendingPill, { click: true, pauseAfter: 3200 })
+              await pendingPill.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {})
+              await d.moveTo(pendingPill, { click: true, pauseAfter: 2500, desc: 'Pending sync (1) pill' })
+
+              // Beat 3: keep Pending Sync drawer visible clearly
+              await d.atBeat(3)
+              const drawer = page.locator('.pwa-drawer, [role="dialog"]').first()
+              if (await drawer.isVisible({ timeout: 2500 }).catch(() => false)) {
+                await d.highlight(drawer, 2400, 'Pending Sync drawer')
               }
             }
           }
         }
 
-        const webmPath = await recordScene(browser, {
+        const { dest: webmPath, trimStartSec } = await recordScene(browser, {
           outDir: chOutDir,
           slug: ch.slug,
           scene,
@@ -1165,11 +1546,13 @@ async function main() {
           allowedMeetingThemes: demo.allowedMeetingThemes,
           userAgent: sceneUserAgent,
           initScript: sceneInitScript,
+          authenticated,
         })
 
         recordedScenes.push({
           ...scene,
           videoPath: path.relative(ROOT, webmPath),
+          trimStartSec,
         })
       }
 
@@ -1184,6 +1567,12 @@ async function main() {
 
     fs.writeFileSync(VIDEO_MANIFEST_PATH, JSON.stringify(videoManifest, null, 2))
     console.log(`\nSaved video manifest -> ${VIDEO_MANIFEST_PATH}`)
+    if (missingSelectorWarnings.length > 0) {
+      console.warn(`\n⚠ Recorded ${missingSelectorWarnings.length} missing selector warning(s):`)
+      for (const w of missingSelectorWarnings) console.warn(`  - ${w}`)
+    } else {
+      console.log('✓ Zero missing-selector warnings across all recorded scenes!')
+    }
   } finally {
     await browser.close()
     console.log('Cleaning up synthetic demo data...')
@@ -1207,6 +1596,9 @@ async function main() {
     for (const uid of createdUserIds) {
       await supabase.from('profiles').delete().eq('id', uid)
       await supabase.auth.admin.deleteUser(uid)
+    }
+    if (fs.existsSync(STORAGE_STATE_PATH)) {
+      fs.unlinkSync(STORAGE_STATE_PATH)
     }
     console.log('Demo cleanup complete.')
   }

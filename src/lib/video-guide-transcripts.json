@@ -1,202 +1,248 @@
 {
   "full-tour": [
     {
-      "label": "Ch. 1 \u00b7 Signing in",
-      "text": "Welcome to the Winchburgh Speakers Club member portal. To get started, head to the login page. Pop in the email address and password you registered with, then click Sign in. And don't worry if you've forgotten your password \u2014 just click Forgotten your password below, and we'll email you a fresh reset link."
+      "label": "Ch. 1 · Signing in",
+      "text": "Welcome to the Winchburgh Speakers Club member portal. To get started, head to the login page. Pop in the email address and password you registered with, then click Sign in. And don't worry if you've forgotten your password — just click Forgotten your password below, and we'll email you a fresh reset link.",
+      "startSec": 6
     },
     {
-      "label": "Ch. 1 \u00b7 Opening your profile",
-      "text": "Once you're in, click Profile in the top menu bar. Your profile keeps your name, photo, and basic club details together in one tidy place. That way, fellow members can easily recognise you on meeting programmes."
+      "label": "Ch. 1 · Opening your profile",
+      "text": "Once you're in, click Profile in the top menu bar. Your profile keeps your name, photo, and basic club details together in one tidy place. That way, fellow members can easily recognise you on meeting programmes.",
+      "startSec": 29
     },
     {
-      "label": "Ch. 1 \u00b7 Updating your details & photo",
-      "text": "You can update your details whenever you like. Adding a profile photo is completely optional \u2014 though it's lovely for newer members to put a face to a name. Just press Save when you're done, and everything updates straight away."
+      "label": "Ch. 1 · Updating your details & photo",
+      "text": "You can update your details whenever you like. Adding a profile photo is completely optional — though it's lovely for newer members to put a face to a name. Just press Save when you're done, and everything updates straight away.",
+      "startSec": 47
     },
     {
-      "label": "Ch. 2 \u00b7 Your next session",
-      "text": "Your Dashboard is your home page inside the portal. Right at the top, you'll see the next club meeting. You can quickly spot which roles are already filled, and which open slots are waiting for a volunteer."
+      "label": "Ch. 2 · Your next session",
+      "text": "Your Dashboard is your home page inside the portal. Right at the top, you'll see the next club meeting. You can quickly spot which roles are already filled, and which open slots are waiting for a volunteer.",
+      "startSec": 67
     },
     {
-      "label": "Ch. 2 \u00b7 Role draw immunity",
-      "text": "Take a look at the coloured status banner near the top of your screen. Whenever you volunteer early for a role or a speech, you earn immunity from the random role draw for upcoming sessions. It's simply our way of saying thank you for stepping forward."
+      "label": "Ch. 2 · Role draw immunity",
+      "text": "Whenever you volunteer early for a role or a speech, you earn immunity from the random role draw for upcoming sessions. Take a look at the coloured status banner near the top of your screen — it shows your protection clearly. It's simply our way of saying thank you for stepping forward.",
+      "startSec": 83
     },
     {
-      "label": "Ch. 2 \u00b7 Volunteering for a role",
-      "text": "Ready to take on an open role? Just click the Volunteer button right beside it. Your name pops onto the programme straight away, and your immunity status updates automatically. If you're volunteering for a speech slot, you can add your title and speech level too."
+      "label": "Ch. 2 · Volunteering for roles",
+      "text": "Ready to take on an open role? Just click the Volunteer button right beside it — and you can even volunteer for more than one role on the same night if you'd like. Your name pops onto the programme straight away, and your immunity status updates automatically. If you're volunteering for a speech slot, you can add your title and speech level too.",
+      "startSec": 102
     },
     {
-      "label": "Ch. 2 \u00b7 Plans change? Drop or mark away",
-      "text": "Of course, plans sometimes change. Just click Drop out to free up your role cleanly for another member. And if you know you can't make a future meeting, tap Can't attend \u2014 so the committee knows to leave you out of the draw."
+      "label": "Ch. 2 · Plans change? Drop or mark away",
+      "text": "Of course, plans sometimes change. Just click Drop out to free up your role cleanly for another member. And if you know you can't make a future meeting, tap Can't attend — so the committee knows to leave you out of the draw.",
+      "startSec": 126
     },
     {
-      "label": "Ch. 3 \u00b7 Your Next Speech banner",
-      "text": "Click Speeches in the top menu to open your Speech Tracker. At the top, the Next Speech banner highlights your upcoming milestone. You'll also see handy shortcuts to add a speech, or read any new feedback waiting for you."
+      "label": "Ch. 3 · Your Next Speech banner",
+      "text": "Click Speeches in the top menu to open your Speech Tracker. At the top, the Next Speech banner highlights your upcoming milestone. You'll also see handy shortcuts to add a speech, or read any new feedback waiting for you.",
+      "startSec": 146
     },
     {
-      "label": "Ch. 3 \u00b7 All four ASC pathways",
-      "text": "Inside My Progress, you'll find all four core ASC speaking pathways neatly laid out. Foundation, Certificate of Achievement, Diploma in Public Speaking, and Applied Public Speaking. Your current pathway opens automatically. And if you already gave a speech before joining this website, you can tick it off using the pre-portal option."
+      "label": "Ch. 3 · All four ASC pathways",
+      "text": "Inside My Progress, you'll find all four core ASC speaking pathways neatly laid out: Foundation, Certificate of Achievement, Diploma in Public Speaking, and Applied Public Speaking. Your current pathway opens automatically so you always know what comes next. And if you already gave a speech before joining this website, you can tick it off using the pre-portal option.",
+      "startSec": 164
     },
     {
-      "label": "Ch. 3 \u00b7 Adding a speech in 3 fields",
-      "text": "To log a planned or past speech, just click Add a Speech. You only need three essentials to start: the speech title, the date, and your ASC level. Everything else \u2014 like timing, your evaluator, or uploading a script \u2014 is neatly tucked away as optional, so the form stays calm and simple."
+      "label": "Ch. 3 · Adding a speech in 3 fields",
+      "text": "To log a planned or past speech, just click Add a Speech. You only need three essentials to start: the speech title, the date, and your ASC level. Everything else — like timing, your evaluator, or uploading a script — is neatly tucked away as optional, so the form stays calm and simple.",
+      "startSec": 193
     },
     {
-      "label": "Ch. 3 \u00b7 Record of Achievement",
-      "text": "Whenever you'd like a tidy summary of your journey, switch to the Record of Achievement tab. It brings together your completed speeches and club roles in a clean, printable page. And don't worry \u2014 all private notes and uploads stay completely hidden."
+      "label": "Ch. 3 · Record of Achievement",
+      "text": "Whenever you'd like a tidy summary of your journey, switch to the Record of Achievement tab. It brings together your completed speeches and club roles in a clean, printable page. And don't worry — all private notes and uploads stay completely hidden.",
+      "startSec": 221
     },
     {
-      "label": "Ch. 4 \u00b7 Opening your speech card",
-      "text": "Uploading speech material is completely optional, and your privacy always comes first. Open the My Speeches tab to find your speech card. From here, you can attach scripts, slides, or a safe web link to an unlisted video recording."
+      "label": "Ch. 4 · Opening your speech card",
+      "text": "Uploading speech material is completely optional, and your privacy always comes first. Open the My Speeches tab to find your speech card. From here, you can attach scripts, slides, or a safe web link to an unlisted video recording.",
+      "startSec": 243
     },
     {
-      "label": "Ch. 4 \u00b7 Choosing who can view uploads",
-      "text": "Every upload starts as Only me, private \u2014 so nobody else can open it unless you decide to share. Pick Me plus my Evaluator if you'd like them to glance at your slides beforehand. Or choose Shared with club members only if you're happy for the whole club to see it."
+      "label": "Ch. 4 · Choosing who can view uploads",
+      "text": "Every upload starts as Only me, private — so nobody else can open it unless you decide to share. Pick Me plus my Evaluator if you'd like them to glance at your slides beforehand. Or choose Shared with club members only if you're happy for the whole club to see it.",
+      "startSec": 263
     },
     {
-      "label": "Ch. 4 \u00b7 Paper slip upload on your phone",
-      "text": "If you get a handwritten paper evaluation slip on club night, you can save it straight from your phone. Open your speech, scroll to Handwritten evaluation slip, and choose a photo from your camera or files. Paper slips are always stored privately \u2014 just for you."
+      "label": "Ch. 4 · Paper slip upload on your phone",
+      "text": "If you get a handwritten paper evaluation slip on club night, you can save it straight from your phone. Open your speech, scroll to Handwritten evaluation slip, and choose a photo from your camera or files. Paper slips are always stored privately — just for you.",
+      "startSec": 283
     },
     {
-      "label": "Ch. 5 \u00b7 Reading your private feedback",
-      "text": "All written feedback in the portal is strictly speaker-private. Open My Speeches to read your evaluator notes and encouraging slips from fellow members. A small badge lets you know whenever something new arrives \u2014 and you can turn feedback emails on or off right at the top of the page."
+      "label": "Ch. 5 · Reading your private feedback",
+      "text": "All written feedback in the portal is strictly speaker-private. Open My Speeches to read your evaluator notes and encouraging slips from fellow members. A small badge lets you know whenever something new arrives — and you can turn feedback emails on or off right at the top of the page.",
+      "startSec": 308
     },
     {
-      "label": "Ch. 5 \u00b7 Leaving an evaluation on your phone",
-      "text": "On club night, tap Give Feedback on your phone. Any speeches you're evaluating sit right at the top, complete with their aims. Just jot down what went well, what could be even stronger, and one gentle thing to try next."
+      "label": "Ch. 5 · Leaving an evaluation on your phone",
+      "text": "On club night, tap Give Feedback on your phone. Any speeches you're evaluating sit right at the top, complete with their aims. Just jot down what went well, what could be even stronger, and one gentle thing to try next.",
+      "startSec": 329
     },
     {
-      "label": "Ch. 5 \u00b7 Quick encouragement for fellow speakers",
-      "text": "Just below, you'll see fellow speakers grouped by meeting night. Share a warm note about what worked well, add a gentle suggestion if you like, and tick anonymous if you prefer. Only that speaker will ever see your note."
+      "label": "Ch. 5 · Quick encouragement for fellow speakers",
+      "text": "Just below, you'll see fellow speakers grouped by meeting night. Share a warm note about what worked well, add a gentle suggestion if you like, and tick anonymous if you prefer. Only that speaker will ever see your note.",
+      "startSec": 348
     },
     {
-      "label": "Ch. 6 \u00b7 Exploring Role Resources",
-      "text": "Taking on a new club-night role? Click Resources in the top menu. You'll find this video guide right at the top. Below it are friendly preparation sheets for Chairperson, Timekeeper, Topics Chair, Evaluator, and General Evaluator."
+      "label": "Ch. 6 · Exploring Role Resources",
+      "text": "Taking on a new club-night role? Click Resources in the top menu. You'll find this video guide right at the top. Below it are friendly preparation sheets for Chairperson, Timekeeper, Topics Chair, Evaluator, and General Evaluator.",
+      "startSec": 368
     },
     {
-      "label": "Ch. 6 \u00b7 Reading or printing a role sheet",
-      "text": "Open any role card for step-by-step tips, timing guidance, and handy templates. Every guide prints cleanly onto one sheet if you like having paper notes beside you. And on your phone, you can tap Save for offline next to any PDF sheet to keep a copy ready for club night."
+      "label": "Ch. 6 · Reading or printing a role sheet",
+      "text": "Open any role card for step-by-step tips, timing guidance, and handy templates. Every guide prints cleanly onto one sheet if you like having paper notes beside you. And on your phone, you can tap Save for offline next to any PDF sheet to keep a copy ready for club night.",
+      "startSec": 388
     },
     {
-      "label": "Ch. 7 \u00b7 Installing on iPhone",
-      "text": "You can install the Winchburgh portal straight onto your phone \u2014 no app store needed. On iPhone, open the portal in Safari or Chrome and tap the Share button. Choose Add to Home Screen, then tap Add. The first time you open the new Winchburgh icon, sign in once and you'll stay signed in afterwards. You can always find these steps again inside your Profile."
+      "label": "Ch. 7 · Installing on iPhone",
+      "text": "You can install the Winchburgh portal straight onto your phone — no app store needed. On iPhone, open the portal in Safari or Chrome and tap the Share button. Choose Add to Home Screen, then tap Add. The first time you open the new Winchburgh icon, sign in once and you'll stay signed in afterwards. You can always find these steps again inside your Profile.",
+      "startSec": 414
     },
     {
-      "label": "Ch. 7 \u00b7 Installing on Android & navigation",
-      "text": "On Android in Chrome, it's even quicker. Just tap the Install app button on your Dashboard or in Profile for a one-tap install. Once open on your phone, the bottom tab bar keeps Dashboard, Speeches, Resources, and Profile right under your thumb. And the small status pill at the top shows whether you're online, offline, or have saved notes waiting to sync."
+      "label": "Ch. 7 · Installing on Android & navigation",
+      "text": "On Android in Chrome, it's even quicker. Just tap the Install app button on your Dashboard or in Profile for a one-tap install. Once open on your phone, the bottom tab bar keeps Dashboard, Speeches, Resources, and Profile right under your thumb. And the small status pill at the top shows whether you're online, offline, or have saved notes waiting to sync.",
+      "startSec": 441
     },
     {
-      "label": "Ch. 7 \u00b7 Saving role PDFs for offline",
-      "text": "Every time you open the app online, your upcoming meetings, speeches, and text role guides are saved automatically. If you'd also like a PDF sheet in the meeting room, tap Resources in the bottom bar and open your role. Tap Save for offline next to any PDF \u2014 it switches to Saved offline, ready whenever you need it."
+      "label": "Ch. 7 · Saving role PDFs for offline",
+      "text": "Every time you open the app online, your upcoming meetings, speeches, and text role guides are saved automatically. If you'd also like a PDF sheet in the meeting room, tap Resources in the bottom bar and open your role. Tap Save for offline next to any PDF — it switches to Saved offline, ready whenever you need it.",
+      "startSec": 470
     },
     {
-      "label": "Ch. 7 \u00b7 Club-night offline notes & auto-sync",
-      "text": "If the venue Wi-Fi drops or turns sluggish, the app switches quickly to your saved Meeting Pack. You can still check tonight's agenda, then tap Speeches to write an evaluation or encouragement note. Your note saves safely to Pending Sync on your phone \u2014 tap the pill at the top anytime to review or edit drafts. As soon as signal returns, everything sends automatically in the background. Thanks so much for watching \u2014 and enjoy your time with Winchburgh Speakers Club."
+      "label": "Ch. 7 · Club-night offline notes & auto-sync",
+      "text": "If the venue Wi-Fi drops or turns sluggish, the app switches quickly to your saved Meeting Pack. You can still check tonight's agenda, then tap Speeches to write an evaluation or encouragement note. Your note saves safely to Pending Sync on your phone — tap the pill at the top anytime to review or edit drafts. As soon as signal returns, everything sends automatically in the background. Thanks so much for watching — and enjoy your time with Winchburgh Speakers Club.",
+      "startSec": 496
     }
   ],
   "01-logging-in-and-profile": [
     {
       "label": "Signing in",
-      "text": "Welcome to the Winchburgh Speakers Club member portal. To get started, head to the login page. Pop in the email address and password you registered with, then click Sign in. And don't worry if you've forgotten your password \u2014 just click Forgotten your password below, and we'll email you a fresh reset link."
+      "text": "Welcome to the Winchburgh Speakers Club member portal. To get started, head to the login page. Pop in the email address and password you registered with, then click Sign in. And don't worry if you've forgotten your password — just click Forgotten your password below, and we'll email you a fresh reset link.",
+      "startSec": 3
     },
     {
       "label": "Opening your profile",
-      "text": "Once you're in, click Profile in the top menu bar. Your profile keeps your name, photo, and basic club details together in one tidy place. That way, fellow members can easily recognise you on meeting programmes."
+      "text": "Once you're in, click Profile in the top menu bar. Your profile keeps your name, photo, and basic club details together in one tidy place. That way, fellow members can easily recognise you on meeting programmes.",
+      "startSec": 26
     },
     {
       "label": "Updating your details & photo",
-      "text": "You can update your details whenever you like. Adding a profile photo is completely optional \u2014 though it's lovely for newer members to put a face to a name. Just press Save when you're done, and everything updates straight away."
+      "text": "You can update your details whenever you like. Adding a profile photo is completely optional — though it's lovely for newer members to put a face to a name. Just press Save when you're done, and everything updates straight away.",
+      "startSec": 44
     }
   ],
   "02-dashboard-volunteering-immunity": [
     {
       "label": "Your next session",
-      "text": "Your Dashboard is your home page inside the portal. Right at the top, you'll see the next club meeting. You can quickly spot which roles are already filled, and which open slots are waiting for a volunteer."
+      "text": "Your Dashboard is your home page inside the portal. Right at the top, you'll see the next club meeting. You can quickly spot which roles are already filled, and which open slots are waiting for a volunteer.",
+      "startSec": 3
     },
     {
       "label": "Role draw immunity",
-      "text": "Take a look at the coloured status banner near the top of your screen. Whenever you volunteer early for a role or a speech, you earn immunity from the random role draw for upcoming sessions. It's simply our way of saying thank you for stepping forward."
+      "text": "Whenever you volunteer early for a role or a speech, you earn immunity from the random role draw for upcoming sessions. Take a look at the coloured status banner near the top of your screen — it shows your protection clearly. It's simply our way of saying thank you for stepping forward.",
+      "startSec": 19
     },
     {
-      "label": "Volunteering for a role",
-      "text": "Ready to take on an open role? Just click the Volunteer button right beside it. Your name pops onto the programme straight away, and your immunity status updates automatically. If you're volunteering for a speech slot, you can add your title and speech level too."
+      "label": "Volunteering for roles",
+      "text": "Ready to take on an open role? Just click the Volunteer button right beside it — and you can even volunteer for more than one role on the same night if you'd like. Your name pops onto the programme straight away, and your immunity status updates automatically. If you're volunteering for a speech slot, you can add your title and speech level too.",
+      "startSec": 39
     },
     {
       "label": "Plans change? Drop or mark away",
-      "text": "Of course, plans sometimes change. Just click Drop out to free up your role cleanly for another member. And if you know you can't make a future meeting, tap Can't attend \u2014 so the committee knows to leave you out of the draw."
+      "text": "Of course, plans sometimes change. Just click Drop out to free up your role cleanly for another member. And if you know you can't make a future meeting, tap Can't attend — so the committee knows to leave you out of the draw.",
+      "startSec": 62
     }
   ],
   "03-asc-pathways-and-logging-speeches": [
     {
       "label": "Your Next Speech banner",
-      "text": "Click Speeches in the top menu to open your Speech Tracker. At the top, the Next Speech banner highlights your upcoming milestone. You'll also see handy shortcuts to add a speech, or read any new feedback waiting for you."
+      "text": "Click Speeches in the top menu to open your Speech Tracker. At the top, the Next Speech banner highlights your upcoming milestone. You'll also see handy shortcuts to add a speech, or read any new feedback waiting for you.",
+      "startSec": 3
     },
     {
       "label": "All four ASC pathways",
-      "text": "Inside My Progress, you'll find all four core ASC speaking pathways neatly laid out. Foundation, Certificate of Achievement, Diploma in Public Speaking, and Applied Public Speaking. Your current pathway opens automatically. And if you already gave a speech before joining this website, you can tick it off using the pre-portal option."
+      "text": "Inside My Progress, you'll find all four core ASC speaking pathways neatly laid out: Foundation, Certificate of Achievement, Diploma in Public Speaking, and Applied Public Speaking. Your current pathway opens automatically so you always know what comes next. And if you already gave a speech before joining this website, you can tick it off using the pre-portal option.",
+      "startSec": 21
     },
     {
       "label": "Adding a speech in 3 fields",
-      "text": "To log a planned or past speech, just click Add a Speech. You only need three essentials to start: the speech title, the date, and your ASC level. Everything else \u2014 like timing, your evaluator, or uploading a script \u2014 is neatly tucked away as optional, so the form stays calm and simple."
+      "text": "To log a planned or past speech, just click Add a Speech. You only need three essentials to start: the speech title, the date, and your ASC level. Everything else — like timing, your evaluator, or uploading a script — is neatly tucked away as optional, so the form stays calm and simple.",
+      "startSec": 49
     },
     {
       "label": "Record of Achievement",
-      "text": "Whenever you'd like a tidy summary of your journey, switch to the Record of Achievement tab. It brings together your completed speeches and club roles in a clean, printable page. And don't worry \u2014 all private notes and uploads stay completely hidden."
+      "text": "Whenever you'd like a tidy summary of your journey, switch to the Record of Achievement tab. It brings together your completed speeches and club roles in a clean, printable page. And don't worry — all private notes and uploads stay completely hidden.",
+      "startSec": 78
     }
   ],
   "04-private-speech-uploads-and-paper-slips": [
     {
       "label": "Opening your speech card",
-      "text": "Uploading speech material is completely optional, and your privacy always comes first. Open the My Speeches tab to find your speech card. From here, you can attach scripts, slides, or a safe web link to an unlisted video recording."
+      "text": "Uploading speech material is completely optional, and your privacy always comes first. Open the My Speeches tab to find your speech card. From here, you can attach scripts, slides, or a safe web link to an unlisted video recording.",
+      "startSec": 3
     },
     {
       "label": "Choosing who can view uploads",
-      "text": "Every upload starts as Only me, private \u2014 so nobody else can open it unless you decide to share. Pick Me plus my Evaluator if you'd like them to glance at your slides beforehand. Or choose Shared with club members only if you're happy for the whole club to see it."
+      "text": "Every upload starts as Only me, private — so nobody else can open it unless you decide to share. Pick Me plus my Evaluator if you'd like them to glance at your slides beforehand. Or choose Shared with club members only if you're happy for the whole club to see it.",
+      "startSec": 23
     },
     {
       "label": "Paper slip upload on your phone",
-      "text": "If you get a handwritten paper evaluation slip on club night, you can save it straight from your phone. Open your speech, scroll to Handwritten evaluation slip, and choose a photo from your camera or files. Paper slips are always stored privately \u2014 just for you."
+      "text": "If you get a handwritten paper evaluation slip on club night, you can save it straight from your phone. Open your speech, scroll to Handwritten evaluation slip, and choose a photo from your camera or files. Paper slips are always stored privately — just for you.",
+      "startSec": 42
     }
   ],
   "05-giving-and-reading-private-feedback": [
     {
       "label": "Reading your private feedback",
-      "text": "All written feedback in the portal is strictly speaker-private. Open My Speeches to read your evaluator notes and encouraging slips from fellow members. A small badge lets you know whenever something new arrives \u2014 and you can turn feedback emails on or off right at the top of the page."
+      "text": "All written feedback in the portal is strictly speaker-private. Open My Speeches to read your evaluator notes and encouraging slips from fellow members. A small badge lets you know whenever something new arrives — and you can turn feedback emails on or off right at the top of the page.",
+      "startSec": 3
     },
     {
       "label": "Leaving an evaluation on your phone",
-      "text": "On club night, tap Give Feedback on your phone. Any speeches you're evaluating sit right at the top, complete with their aims. Just jot down what went well, what could be even stronger, and one gentle thing to try next."
+      "text": "On club night, tap Give Feedback on your phone. Any speeches you're evaluating sit right at the top, complete with their aims. Just jot down what went well, what could be even stronger, and one gentle thing to try next.",
+      "startSec": 24
     },
     {
       "label": "Quick encouragement for fellow speakers",
-      "text": "Just below, you'll see fellow speakers grouped by meeting night. Share a warm note about what worked well, add a gentle suggestion if you like, and tick anonymous if you prefer. Only that speaker will ever see your note."
+      "text": "Just below, you'll see fellow speakers grouped by meeting night. Share a warm note about what worked well, add a gentle suggestion if you like, and tick anonymous if you prefer. Only that speaker will ever see your note.",
+      "startSec": 43
     }
   ],
   "06-role-guides-and-resources": [
     {
       "label": "Exploring Role Resources",
-      "text": "Taking on a new club-night role? Click Resources in the top menu. You'll find this video guide right at the top. Below it are friendly preparation sheets for Chairperson, Timekeeper, Topics Chair, Evaluator, and General Evaluator."
+      "text": "Taking on a new club-night role? Click Resources in the top menu. You'll find this video guide right at the top. Below it are friendly preparation sheets for Chairperson, Timekeeper, Topics Chair, Evaluator, and General Evaluator.",
+      "startSec": 3
     },
     {
       "label": "Reading or printing a role sheet",
-      "text": "Open any role card for step-by-step tips, timing guidance, and handy templates. Every guide prints cleanly onto one sheet if you like having paper notes beside you. And on your phone, you can tap Save for offline next to any PDF sheet to keep a copy ready for club night."
+      "text": "Open any role card for step-by-step tips, timing guidance, and handy templates. Every guide prints cleanly onto one sheet if you like having paper notes beside you. And on your phone, you can tap Save for offline next to any PDF sheet to keep a copy ready for club night.",
+      "startSec": 23
     }
   ],
   "07-installing-and-using-the-phone-app": [
     {
       "label": "Installing on iPhone",
-      "text": "You can install the Winchburgh portal straight onto your phone \u2014 no app store needed. On iPhone, open the portal in Safari or Chrome and tap the Share button. Choose Add to Home Screen, then tap Add. The first time you open the new Winchburgh icon, sign in once and you'll stay signed in afterwards. You can always find these steps again inside your Profile."
+      "text": "You can install the Winchburgh portal straight onto your phone — no app store needed. On iPhone, open the portal in Safari or Chrome and tap the Share button. Choose Add to Home Screen, then tap Add. The first time you open the new Winchburgh icon, sign in once and you'll stay signed in afterwards. You can always find these steps again inside your Profile.",
+      "startSec": 3
     },
     {
       "label": "Installing on Android & navigation",
-      "text": "On Android in Chrome, it's even quicker. Just tap the Install app button on your Dashboard or in Profile for a one-tap install. Once open on your phone, the bottom tab bar keeps Dashboard, Speeches, Resources, and Profile right under your thumb. And the small status pill at the top shows whether you're online, offline, or have saved notes waiting to sync."
+      "text": "On Android in Chrome, it's even quicker. Just tap the Install app button on your Dashboard or in Profile for a one-tap install. Once open on your phone, the bottom tab bar keeps Dashboard, Speeches, Resources, and Profile right under your thumb. And the small status pill at the top shows whether you're online, offline, or have saved notes waiting to sync.",
+      "startSec": 30
     },
     {
       "label": "Saving role PDFs for offline",
-      "text": "Every time you open the app online, your upcoming meetings, speeches, and text role guides are saved automatically. If you'd also like a PDF sheet in the meeting room, tap Resources in the bottom bar and open your role. Tap Save for offline next to any PDF \u2014 it switches to Saved offline, ready whenever you need it."
+      "text": "Every time you open the app online, your upcoming meetings, speeches, and text role guides are saved automatically. If you'd also like a PDF sheet in the meeting room, tap Resources in the bottom bar and open your role. Tap Save for offline next to any PDF — it switches to Saved offline, ready whenever you need it.",
+      "startSec": 59
     },
     {
       "label": "Club-night offline notes & auto-sync",
-      "text": "If the venue Wi-Fi drops or turns sluggish, the app switches quickly to your saved Meeting Pack. You can still check tonight's agenda, then tap Speeches to write an evaluation or encouragement note. Your note saves safely to Pending Sync on your phone \u2014 tap the pill at the top anytime to review or edit drafts. As soon as signal returns, everything sends automatically in the background. Thanks so much for watching \u2014 and enjoy your time with Winchburgh Speakers Club."
+      "text": "If the venue Wi-Fi drops or turns sluggish, the app switches quickly to your saved Meeting Pack. You can still check tonight's agenda, then tap Speeches to write an evaluation or encouragement note. Your note saves safely to Pending Sync on your phone — tap the pill at the top anytime to review or edit drafts. As soon as signal returns, everything sends automatically in the background. Thanks so much for watching — and enjoy your time with Winchburgh Speakers Club.",
+      "startSec": 85
     }
   ]
 }

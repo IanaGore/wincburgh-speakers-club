@@ -16,6 +16,7 @@ export type VideoGuideSlug =
 export interface TranscriptCue {
   label: string
   text: string
+  startSec?: number
 }
 
 export interface VideoGuide {
@@ -88,7 +89,7 @@ export const VIDEO_GUIDES: readonly VideoGuide[] = [
     summary:
       'How to read upcoming club sessions on your dashboard, volunteer for a role or speech slot, drop a role if plans change, mark yourself away, and earn draw immunity.',
     keyTakeaways: [
-      'Volunteering early for any role or speech earns you immunity from the random role draw for upcoming sessions.',
+      'Volunteering early for one or more roles or speeches earns you immunity from the random role draw for upcoming sessions.',
       'If you can’t make a session, tap “Can’t attend” so committee admins know to leave you out of the draw.',
       'Need to change plans? You can drop your assigned role cleanly right from your dashboard.',
     ],
