@@ -220,6 +220,17 @@
   background: var(--night-2);
 }
 
+.vg-cta--secondary {
+  background: var(--paper-2);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+}
+
+.vg-cta--secondary:hover {
+  background: var(--clay-soft);
+  border-color: var(--clay);
+}
+
 .vg-transcript {
   border: 1px solid var(--rule);
   border-radius: var(--r-md);
@@ -276,6 +287,43 @@
   letter-spacing: 0.06em;
   color: var(--clay-deep);
   font-weight: 600;
+}
+
+.vg-cue__jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  color: var(--clay-deep);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.vg-cue__jump:hover {
+  border-color: var(--clay);
+  background: var(--clay-soft);
+}
+
+.vg-cue__jump:focus-visible {
+  outline: 2px solid var(--clay-deep);
+  outline-offset: 2px;
+}
+
+.vg-cue__time {
+  padding: 2px 7px;
+  border-radius: var(--r-pill);
+  background: var(--clay-soft);
+  color: var(--clay-deep);
 }
 
 .vg-cue__text {
@@ -349,6 +397,20 @@
   min-width: 0;
 }
 
+.vg-playlist__thumb {
+  width: 72px;
+  height: 40px;
+  border-radius: var(--r-sm);
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid var(--rule);
+  background: var(--night);
+}
+
+.vg-playlist__item.is-active .vg-playlist__thumb {
+  border-color: var(--clay-deep);
+}
+
 .vg-playlist__num {
   width: 28px;
   height: 28px;
@@ -364,7 +426,21 @@
   color: var(--ink-2);
 }
 
-.vg-playlist__item.is-active .vg-playlist__num {
+.vg-playlist__item.is-active .vg-playlist__thumb {
+  width: 72px;
+  height: 40px;
+  border-radius: var(--r-sm);
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid var(--rule);
+  background: var(--night);
+}
+
+.vg-playlist__item.is-active .vg-playlist__thumb {
+  border-color: var(--clay-deep);
+}
+
+.vg-playlist__num {
   background: var(--clay-deep);
   color: var(--paper);
 }
@@ -411,6 +487,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .vg-cta,
+  .vg-cue__jump,
   .vg-playlist__item,
   .vg-transcript__summary::after {
     transition: none;

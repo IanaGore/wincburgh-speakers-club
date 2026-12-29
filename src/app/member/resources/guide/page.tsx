@@ -6,6 +6,7 @@ import EyebrowLabel from '@/components/ui/EyebrowLabel'
 import {
   PORTAL_GUIDES_BUCKET,
   VIDEO_GUIDES,
+  type VideoGuideSlug,
   resolveVideoGuideSlug,
 } from '@/lib/video-guides'
 import VideoGuidePlayer from './VideoGuidePlayer'
@@ -26,16 +27,22 @@ export default async function VideoGuidePage({
   const activeGuide = resolveVideoGuideSlug(chapter)
 
   let videoUrl: string | null = null
-  let posterUrl: string | null = null
+  const posterUrls = Object.fromEntries(
+    VIDEO_GUIDES.map((g) => [g.slug, null]),
+  ) as Record<VideoGuideSlug, string | null>
 
   try {
     const admin = createServiceClient()
-    const [videoSign, posterSign] = await Promise.all([
+    const [videoSign, ...posterSigns] = await Promise.all([
       admin.storage.from(PORTAL_GUIDES_BUCKET).createSignedUrl(activeGuide.videoPath, 3600),
-      admin.storage.from(PORTAL_GUIDES_BUCKET).createSignedUrl(activeGuide.posterPath, 3600),
+      ...VIDEO_GUIDES.map((g) =>
+        admin.storage.from(PORTAL_GUIDES_BUCKET).createSignedUrl(g.posterPath, 3600),
+      ),
     ])
     videoUrl = videoSign.data?.signedUrl ?? null
-    posterUrl = posterSign.data?.signedUrl ?? null
+    VIDEO_GUIDES.forEach((g, idx) => {
+      posterUrls[g.slug] = posterSigns[idx]?.data?.signedUrl ?? null
+    })
   } catch (err) {
     console.error('Failed to sign video guide URL:', err)
   }
@@ -51,7 +58,7 @@ export default async function VideoGuidePage({
         <h1>Member Portal Video Guide</h1>
         <p className="vg-header__lead">
           Short, calm walkthroughs showing how to use every part of the portal — with closed
-          captions and readable transcripts.
+          captions and clickable transcripts.
         </p>
       </header>
 
@@ -59,7 +66,8 @@ export default async function VideoGuidePage({
         activeGuide={activeGuide}
         guides={VIDEO_GUIDES}
         videoUrl={videoUrl}
-        posterUrl={posterUrl}
+        posterUrl={posterUrls[activeGuide.slug]}
+        posterUrls={posterUrls}
       />
     </main>
   )

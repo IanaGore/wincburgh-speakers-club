@@ -45,4 +45,18 @@ describe('video-guides catalogue', () => {
       '02-dashboard-volunteering-immunity',
     )
   })
+
+  it('keeps transcript cue startSec timestamps valid and non-decreasing when present', () => {
+    for (const guide of VIDEO_GUIDES) {
+      let prev = -1
+      for (const cue of guide.transcript) {
+        if (cue.startSec !== undefined) {
+          expect(Number.isFinite(cue.startSec)).toBe(true)
+          expect(cue.startSec).toBeGreaterThanOrEqual(0)
+          expect(cue.startSec).toBeGreaterThanOrEqual(prev)
+          prev = cue.startSec
+        }
+      }
+    }
+  })
 })
